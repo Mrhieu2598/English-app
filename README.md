@@ -9,6 +9,15 @@ App cá nhân để học tiếng Anh 1 tiếng mỗi tối:
 
 Bản thiết kế: https://claude.ai/artifact/Fttp2tMVAFSs514txyVkNh
 
+## Khoá ký APK (làm một lần)
+
+Workflow ký APK bằng một khoá cố định để bản mới cài đè lên bản cũ được. Khoá nằm trong GitHub Secrets, không nằm trong code:
+
+- `KEYSTORE_BASE64`: file `release.jks` mã hoá base64
+- `KEYSTORE_PASSWORD`: mật khẩu của khoá (alias `hoctienganh`)
+
+Thêm ở repo > Settings > Secrets and variables > Actions. Giữ bản sao `release.jks` và mật khẩu ở chỗ an toàn: mất khoá thì phải gỡ app cài lại.
+
 ## Cách 1: để GitHub build APK giúp (không cần cài gì)
 
 1. Tạo repo mới trên GitHub (nên để **Private**).
@@ -21,9 +30,9 @@ Bản thiết kế: https://claude.ai/artifact/Fttp2tMVAFSs514txyVkNh
    git remote add origin https://github.com/<tên-bạn>/<tên-repo>.git
    git push -u origin main
    ```
-3. Vào tab **Actions** trên GitHub, đợi khoảng 5-10 phút cho lần chạy "Build APK" xong.
-4. Bấm vào lần chạy đó, tải `hoc-tieng-anh-apk` ở mục **Artifacts**, giải nén ra `app-release.apk`.
-5. Gửi file APK vào điện thoại và cài (cho phép "Cài ứng dụng không rõ nguồn gốc").
+3. Đợi khoảng 6-8 phút cho lần chạy "Build APK" ở tab **Actions** xong.
+4. Mỗi lần chạy xong sẽ có một bản mới ở mục **Releases** (v1.0.1, v1.0.2, …) kèm file APK.
+5. Cài và cập nhật trên điện thoại bằng **Obtainium** (thêm app bằng link repo), hoặc tải APK trong Releases về cài tay.
 
 ## Cách 2: build trên máy mình
 
