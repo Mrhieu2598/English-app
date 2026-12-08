@@ -62,11 +62,14 @@ class HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _learnNew() async {
-    final words = await AppDb.instance.newWords(Settings.instance.newWordsPerDay);
+    final words = await AppDb.instance.newWords(
+      Settings.instance.newWordsPerDay,
+    );
     if (!mounted) return;
     if (words.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Bạn đã học hết kho từ rồi! 🎉')));
+        const SnackBar(content: Text('Bạn đã học hết kho từ rồi! 🎉')),
+      );
       return;
     }
     _open(LearnScreen(title: 'Từ mới hôm nay', words: words));
@@ -77,7 +80,10 @@ class HomeScreenState extends State<HomeScreen> {
     if (!mounted) return;
     if (words.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Chưa có từ nào đến hạn ôn. Học từ mới nhé!')));
+        const SnackBar(
+          content: Text('Chưa có từ nào đến hạn ôn. Học từ mới nhé!'),
+        ),
+      );
       return;
     }
     _open(LearnScreen(title: 'Ôn tập', words: words));
@@ -102,11 +108,15 @@ class HomeScreenState extends State<HomeScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
             children: [
-              Text(_greeting(),
-                  style: const TextStyle(fontSize: 15, color: Colors.black54)),
+              Text(
+                _greeting(),
+                style: const TextStyle(fontSize: 15, color: Colors.black54),
+              ),
               const SizedBox(height: 4),
-              const Text('Học tiếng Anh mỗi ngày',
-                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+              const Text(
+                'Học tiếng Anh mỗi ngày',
+                style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
+              ),
               const SizedBox(height: 18),
               GradientCard(
                 gradient: AppColors.heroGradient,
@@ -121,13 +131,18 @@ class HomeScreenState extends State<HomeScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('$_streak ngày liên tiếp',
-                                  style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 24,
-                                      fontWeight: FontWeight.w800)),
-                              Text('Đã học $_learned từ · Giờ học $start',
-                                  style: const TextStyle(color: Colors.white70)),
+                              Text(
+                                '$_streak ngày liên tiếp',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              Text(
+                                'Đã học $_learned từ · Giờ học $start',
+                                style: const TextStyle(color: Colors.white70),
+                              ),
                             ],
                           ),
                         ),
@@ -139,82 +154,105 @@ class HomeScreenState extends State<HomeScreen> {
                       child: !_loaded
                           ? const SizedBox(height: 52)
                           : _confirmed
-                              ? Container(
-                                  key: const ValueKey('done'),
-                                  width: double.infinity,
-                                  padding: const EdgeInsets.all(14),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.2),
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                  child: const Text('✅ Hôm nay đã vào học. Giỏi lắm!',
-                                      style: TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: 15)),
-                                )
-                              : SizedBox(
-                                  key: const ValueKey('todo'),
-                                  width: double.infinity,
-                                  child: FilledButton(
-                                    key: const Key('home-confirm'),
-                                    style: FilledButton.styleFrom(
-                                      backgroundColor: Colors.white,
-                                      foregroundColor: AppColors.violet,
-                                    ),
-                                    onPressed: _confirm,
-                                    child: const Text('Bắt đầu học hôm nay'),
-                                  ),
+                          ? Container(
+                              key: const ValueKey('done'),
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.2),
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: const Text(
+                                '✅ Hôm nay đã vào học. Giỏi lắm!',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 15,
                                 ),
+                              ),
+                            )
+                          : SizedBox(
+                              key: const ValueKey('todo'),
+                              width: double.infinity,
+                              child: FilledButton(
+                                key: const Key('home-confirm'),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: Colors.white,
+                                  foregroundColor: AppColors.violet,
+                                ),
+                                onPressed: _confirm,
+                                child: const Text('Bắt đầu học hôm nay'),
+                              ),
+                            ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: 24),
-              const Text('Hôm nay học gì?',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              const Text(
+                'Hôm nay học gì?',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              ),
               const SizedBox(height: 12),
-              GridView.count(
-                crossAxisCount: 2,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-                childAspectRatio: 1.15,
-                children: [
-                  _ActionTile(
-                    key: const Key('tile-new'),
-                    color: AppColors.blue,
-                    icon: Icons.auto_awesome_rounded,
-                    title: 'Từ mới',
-                    subtitle: _newLeft == 0 ? 'Đã học hết' : '${s.newWordsPerDay} từ hôm nay',
-                    onTap: _learnNew,
-                  ),
-                  _ActionTile(
-                    key: const Key('tile-review'),
-                    color: AppColors.green,
-                    icon: Icons.replay_rounded,
-                    title: 'Ôn tập',
-                    subtitle: '$_due từ đến hạn',
-                    onTap: _review,
-                  ),
-                  _ActionTile(
-                    key: const Key('tile-talk'),
-                    color: AppColors.orange,
-                    icon: Icons.mic_rounded,
-                    title: 'Nói với AI',
-                    subtitle: '8 tình huống',
-                    onTap: () => widget.onGoTab(2),
-                  ),
-                  _ActionTile(
-                    key: const Key('tile-test'),
-                    color: AppColors.pink,
-                    icon: Icons.quiz_rounded,
-                    title: 'Làm test',
-                    subtitle: 'Listening · Writing',
-                    onTap: () => widget.onGoTab(3),
-                  ),
-                ],
+              // Hai hàng, mỗi hàng 2 ô; ô tự cao theo nội dung (không tràn trên máy nhỏ).
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: _ActionTile(
+                        key: const Key('tile-new'),
+                        color: AppColors.blue,
+                        icon: Icons.auto_awesome_rounded,
+                        title: 'Từ mới',
+                        subtitle: _newLeft == 0
+                            ? 'Đã học hết'
+                            : '${s.newWordsPerDay} từ hôm nay',
+                        onTap: _learnNew,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _ActionTile(
+                        key: const Key('tile-review'),
+                        color: AppColors.green,
+                        icon: Icons.replay_rounded,
+                        title: 'Ôn tập',
+                        subtitle: '$_due từ đến hạn',
+                        onTap: _review,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: _ActionTile(
+                        key: const Key('tile-talk'),
+                        color: AppColors.orange,
+                        icon: Icons.mic_rounded,
+                        title: 'Nói với AI',
+                        subtitle: '8 tình huống',
+                        onTap: () => widget.onGoTab(2),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _ActionTile(
+                        key: const Key('tile-test'),
+                        color: AppColors.pink,
+                        icon: Icons.quiz_rounded,
+                        title: 'Làm test',
+                        subtitle: 'Listening · Writing',
+                        onTap: () => widget.onGoTab(3),
+                      ),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 16),
               Container(
@@ -229,7 +267,8 @@ class HomeScreenState extends State<HomeScreen> {
                     SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                          'Gợi ý 1 tiếng: 20 phút từ vựng, 20 phút nói với AI, 20 phút làm test.'),
+                        'Gợi ý 1 tiếng: 20 phút từ vựng, 20 phút nói với AI, 20 phút làm test.',
+                      ),
                     ),
                   ],
                 ),
@@ -271,14 +310,21 @@ class _ActionTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               IconBubble(icon: icon, color: color),
-              const Spacer(),
-              Text(title,
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 28),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               const SizedBox(height: 2),
-              Text(subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: color, fontWeight: FontWeight.w600)),
+              Text(
+                subtitle,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: color, fontWeight: FontWeight.w600),
+              ),
             ],
           ),
         ),

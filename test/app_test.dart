@@ -70,6 +70,27 @@ void main() {
     expect(tester.takeException(), isNull, reason: 'thẻ từ');
   });
 
+  testWidgets('Màn hình nhỏ 320 x 640: không tràn bố cục ở mọi tab', (tester) async {
+    tester.view.physicalSize = const Size(320 * 2, 640 * 2);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.15;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await learnWords(5);
+    await tester.pumpWidget(const EnglishApp(openConfirm: false));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'Trang chủ');
+    for (final tab in ['Từ vựng', 'Nói', 'Test', 'Cài đặt']) {
+      await tapAndSettle(tester, find.text(tab).last);
+      expect(tester.takeException(), isNull, reason: tab);
+    }
+    await tapAndSettle(tester, find.text('Từ vựng').last);
+    await tapAndSettle(tester, find.byKey(const Key('topic-1')));
+    expect(find.text('1/10'), findsOneWidget);
+    await tapAndSettle(tester, find.byKey(const Key('show-meaning')));
+    expect(tester.takeException(), isNull, reason: 'thẻ từ');
+  });
+
   testWidgets('Bấm "Bắt đầu học hôm nay" thì ghi buổi học và tắt nhắc', (tester) async {
     await pumpApp(tester);
     final before = reminder.rescheduled;

@@ -50,7 +50,7 @@ class TopicsScreenState extends State<TopicsScreen> {
             crossAxisCount: 2,
             mainAxisSpacing: 14,
             crossAxisSpacing: 14,
-            childAspectRatio: 0.95,
+            mainAxisExtent: 200, // chiều cao cố định, không phụ thuộc bề ngang
           ),
           itemCount: _topics.length,
           itemBuilder: (_, i) {
@@ -77,6 +77,8 @@ class TopicsScreenState extends State<TopicsScreen> {
                   ),
                   const Spacer(),
                   Text(t,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                           color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 4),
