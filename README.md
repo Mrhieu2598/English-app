@@ -1,0 +1,69 @@
+# Học tiếng Anh (Android)
+
+App cá nhân để học tiếng Anh 1 tiếng mỗi tối:
+
+- **Nhắc giờ học**: 19:30 bắn thông báo, chưa bấm "Bắt đầu học" thì cứ 10 phút nhắc lại. Mặc định nhắc mãi cho tới khi xác nhận; có thể đặt giờ chốt trong Cài đặt.
+- **Từ vựng**: 100 từ TOEIC chia 10 chủ đề, có phiên âm IPA, nghe phát âm, hình minh hoạ (emoji, hoặc ảnh thật nếu có Pixabay key), ví dụ, nút đọc thử. Ôn tập ngắt quãng 1, 3, 7, 14, 30, 60 ngày.
+- **Nói chuyện với AI**: nói vào micro, AI (Gemini) trả lời và đọc to, kèm ghi chú sửa lỗi bằng tiếng Việt. 8 tình huống.
+- **Test**: Listening (nghe gõ lại, nghe chọn nghĩa) và Writing (điền từ, dịch từ, viết 2-3 câu cho AI chấm), chỉ dùng từ đã học.
+
+Bản thiết kế: https://claude.ai/artifact/Fttp2tMVAFSs514txyVkNh
+
+## Cách 1: để GitHub build APK giúp (không cần cài gì)
+
+1. Tạo repo mới trên GitHub (nên để **Private**).
+2. Trong thư mục này chạy:
+   ```bash
+   git init
+   git add .
+   git commit -m "Khởi tạo app học tiếng Anh"
+   git branch -M main
+   git remote add origin https://github.com/<tên-bạn>/<tên-repo>.git
+   git push -u origin main
+   ```
+3. Vào tab **Actions** trên GitHub, đợi khoảng 5-10 phút cho lần chạy "Build APK" xong.
+4. Bấm vào lần chạy đó, tải `hoc-tieng-anh-apk` ở mục **Artifacts**, giải nén ra `app-release.apk`.
+5. Gửi file APK vào điện thoại và cài (cho phép "Cài ứng dụng không rõ nguồn gốc").
+
+## Cách 2: build trên máy mình
+
+1. Cài [Flutter](https://docs.flutter.dev/get-started/install) và Android Studio.
+2. Cắm điện thoại, bật Gỡ lỗi USB, rồi chạy:
+   ```bash
+   flutter pub get
+   flutter run            # chạy thử
+   flutter build apk      # ra file build/app/outputs/flutter-apk/app-release.apk
+   ```
+
+## Lần đầu mở app
+
+1. Cho phép **Thông báo** và **Micro**.
+2. Vào **Cài đặt** > dán **Gemini API key** > Lưu. Lấy key miễn phí tại https://aistudio.google.com/apikey. (Không có key thì phần Từ vựng và Listening vẫn chạy, chỉ Nói và chấm Writing là cần.)
+3. Bấm **Gửi thông báo thử ngay** để chắc thông báo hoạt động.
+4. Máy Xiaomi/Oppo/Vivo/Samsung: Cài đặt máy > Ứng dụng > Học tiếng Anh > Pin: **Không hạn chế**, bật **Tự khởi động** nếu có. Không làm bước này thì nhắc nhở có thể bị trễ hoặc mất.
+
+## Bảo mật API key
+
+Key chỉ nhập trong app và lưu bằng `flutter_secure_storage` trên điện thoại. **Không bao giờ** dán key vào code rồi push lên GitHub. Nên đặt giới hạn chi tiêu cho key trong Google AI Studio.
+
+Ở gói miễn phí, Google được dùng nội dung gửi lên để cải thiện sản phẩm, nên đừng nói chuyện riêng tư trong app.
+
+## Cấu trúc code
+
+```
+assets/words.json              kho 100 từ (thêm từ: sửa file này rồi gỡ app cài lại)
+lib/main.dart                  khởi động app, thanh tab, mở màn hình xác nhận khi bấm thông báo
+lib/models.dart                Word, ChatMessage
+lib/services/
+  reminder_service.dart        chuỗi thông báo nhắc học
+  db.dart                      SQLite: từ, tiến độ ôn tập, buổi học, chat, test
+  settings.dart                cài đặt + API key
+  media_service.dart           IPA/âm thanh (Free Dictionary API), ảnh (Pixabay), đọc (TTS)
+  speech_service.dart          nhận dạng giọng nói
+  gemini_service.dart          hội thoại AI và chấm bài viết
+lib/screens/                   các màn hình
+```
+
+## Cách nhắc giờ học hoạt động
+
+App không chạy nền. Mỗi lần mở app, nó đặt sẵn một chuỗi thông báo hẹn giờ chính xác (19:30, 19:40, 19:50, …). Bấm "Bắt đầu học" thì app huỷ phần còn lại của hôm nay và đặt chuỗi cho ngày mai. Ở chế độ "nhắc mãi", chuỗi dài tối đa 200 lần (khoảng 33 tiếng); mở app là chuỗi được đặt lại.

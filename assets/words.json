@@ -1,0 +1,902 @@
+[
+ {
+  "word": "office",
+  "pos": "n",
+  "meaningVi": "văn phòng",
+  "exampleEn": "I work in a small office.",
+  "exampleVi": "Tôi làm việc ở một văn phòng nhỏ.",
+  "emoji": "🏢",
+  "topic": "Văn phòng"
+ },
+ {
+  "word": "desk",
+  "pos": "n",
+  "meaningVi": "bàn làm việc",
+  "exampleEn": "My laptop is on the desk.",
+  "exampleVi": "Máy tính của tôi ở trên bàn làm việc.",
+  "emoji": "🪑",
+  "topic": "Văn phòng"
+ },
+ {
+  "word": "manager",
+  "pos": "n",
+  "meaningVi": "quản lý",
+  "exampleEn": "The manager starts the meeting at nine.",
+  "exampleVi": "Quản lý bắt đầu cuộc họp lúc chín giờ.",
+  "emoji": "👔",
+  "topic": "Văn phòng"
+ },
+ {
+  "word": "colleague",
+  "pos": "n",
+  "meaningVi": "đồng nghiệp",
+  "exampleEn": "My colleague helps me every day.",
+  "exampleVi": "Đồng nghiệp giúp tôi mỗi ngày.",
+  "emoji": "🧑‍🤝‍🧑",
+  "topic": "Văn phòng"
+ },
+ {
+  "word": "schedule",
+  "pos": "n",
+  "meaningVi": "lịch trình",
+  "exampleEn": "Please check the schedule for next week.",
+  "exampleVi": "Hãy kiểm tra lịch trình tuần sau.",
+  "emoji": "📅",
+  "topic": "Văn phòng"
+ },
+ {
+  "word": "deadline",
+  "pos": "n",
+  "meaningVi": "hạn chót",
+  "exampleEn": "The deadline for the report is Friday.",
+  "exampleVi": "Hạn chót của báo cáo là thứ Sáu.",
+  "emoji": "⏰",
+  "topic": "Văn phòng"
+ },
+ {
+  "word": "report",
+  "pos": "n",
+  "meaningVi": "báo cáo",
+  "exampleEn": "She sent the report this morning.",
+  "exampleVi": "Cô ấy đã gửi báo cáo sáng nay.",
+  "emoji": "📄",
+  "topic": "Văn phòng"
+ },
+ {
+  "word": "printer",
+  "pos": "n",
+  "meaningVi": "máy in",
+  "exampleEn": "The printer is out of paper.",
+  "exampleVi": "Máy in hết giấy.",
+  "emoji": "🖨️",
+  "topic": "Văn phòng"
+ },
+ {
+  "word": "email",
+  "pos": "n",
+  "meaningVi": "thư điện tử",
+  "exampleEn": "I will send you an email.",
+  "exampleVi": "Tôi sẽ gửi cho bạn một email.",
+  "emoji": "📧",
+  "topic": "Văn phòng"
+ },
+ {
+  "word": "document",
+  "pos": "n",
+  "meaningVi": "tài liệu",
+  "exampleEn": "Please sign this document.",
+  "exampleVi": "Vui lòng ký tài liệu này.",
+  "emoji": "📑",
+  "topic": "Văn phòng"
+ },
+ {
+  "word": "meeting",
+  "pos": "n",
+  "meaningVi": "cuộc họp",
+  "exampleEn": "We have a meeting at 2 p.m.",
+  "exampleVi": "Chúng ta có cuộc họp lúc 2 giờ chiều.",
+  "emoji": "🗓️",
+  "topic": "Họp hành"
+ },
+ {
+  "word": "agenda",
+  "pos": "n",
+  "meaningVi": "chương trình họp",
+  "exampleEn": "The agenda has three items.",
+  "exampleVi": "Chương trình họp có ba mục.",
+  "emoji": "📋",
+  "topic": "Họp hành"
+ },
+ {
+  "word": "discuss",
+  "pos": "v",
+  "meaningVi": "thảo luận",
+  "exampleEn": "Let's discuss the new plan.",
+  "exampleVi": "Hãy thảo luận kế hoạch mới.",
+  "emoji": "💬",
+  "topic": "Họp hành"
+ },
+ {
+  "word": "decision",
+  "pos": "n",
+  "meaningVi": "quyết định",
+  "exampleEn": "The team made a quick decision.",
+  "exampleVi": "Nhóm đã đưa ra quyết định nhanh.",
+  "emoji": "✅",
+  "topic": "Họp hành"
+ },
+ {
+  "word": "presentation",
+  "pos": "n",
+  "meaningVi": "bài thuyết trình",
+  "exampleEn": "Her presentation was very clear.",
+  "exampleVi": "Bài thuyết trình của cô ấy rất rõ ràng.",
+  "emoji": "📊",
+  "topic": "Họp hành"
+ },
+ {
+  "word": "attend",
+  "pos": "v",
+  "meaningVi": "tham dự",
+  "exampleEn": "Can you attend the meeting tomorrow?",
+  "exampleVi": "Bạn có thể tham dự cuộc họp ngày mai không?",
+  "emoji": "🙋",
+  "topic": "Họp hành"
+ },
+ {
+  "word": "postpone",
+  "pos": "v",
+  "meaningVi": "hoãn lại",
+  "exampleEn": "They postponed the meeting to Monday.",
+  "exampleVi": "Họ hoãn cuộc họp sang thứ Hai.",
+  "emoji": "⏸️",
+  "topic": "Họp hành"
+ },
+ {
+  "word": "suggest",
+  "pos": "v",
+  "meaningVi": "đề xuất",
+  "exampleEn": "I suggest a short break.",
+  "exampleVi": "Tôi đề xuất nghỉ một chút.",
+  "emoji": "💡",
+  "topic": "Họp hành"
+ },
+ {
+  "word": "agree",
+  "pos": "v",
+  "meaningVi": "đồng ý",
+  "exampleEn": "I agree with your idea.",
+  "exampleVi": "Tôi đồng ý với ý tưởng của bạn.",
+  "emoji": "👍",
+  "topic": "Họp hành"
+ },
+ {
+  "word": "summary",
+  "pos": "n",
+  "meaningVi": "bản tóm tắt",
+  "exampleEn": "Please write a summary of the meeting.",
+  "exampleVi": "Hãy viết bản tóm tắt cuộc họp.",
+  "emoji": "📝",
+  "topic": "Họp hành"
+ },
+ {
+  "word": "airport",
+  "pos": "n",
+  "meaningVi": "sân bay",
+  "exampleEn": "We arrived at the airport early.",
+  "exampleVi": "Chúng tôi đến sân bay sớm.",
+  "emoji": "🛫",
+  "topic": "Du lịch"
+ },
+ {
+  "word": "ticket",
+  "pos": "n",
+  "meaningVi": "vé",
+  "exampleEn": "I bought a train ticket online.",
+  "exampleVi": "Tôi đã mua vé tàu trên mạng.",
+  "emoji": "🎫",
+  "topic": "Du lịch"
+ },
+ {
+  "word": "passport",
+  "pos": "n",
+  "meaningVi": "hộ chiếu",
+  "exampleEn": "Don't forget your passport.",
+  "exampleVi": "Đừng quên hộ chiếu của bạn.",
+  "emoji": "🛂",
+  "topic": "Du lịch"
+ },
+ {
+  "word": "luggage",
+  "pos": "n",
+  "meaningVi": "hành lý",
+  "exampleEn": "My luggage is too heavy.",
+  "exampleVi": "Hành lý của tôi quá nặng.",
+  "emoji": "🧳",
+  "topic": "Du lịch"
+ },
+ {
+  "word": "flight",
+  "pos": "n",
+  "meaningVi": "chuyến bay",
+  "exampleEn": "The flight was delayed for an hour.",
+  "exampleVi": "Chuyến bay bị trễ một tiếng.",
+  "emoji": "✈️",
+  "topic": "Du lịch"
+ },
+ {
+  "word": "reservation",
+  "pos": "n",
+  "meaningVi": "sự đặt chỗ",
+  "exampleEn": "I have a reservation for two nights.",
+  "exampleVi": "Tôi đã đặt phòng hai đêm.",
+  "emoji": "🔖",
+  "topic": "Du lịch"
+ },
+ {
+  "word": "departure",
+  "pos": "n",
+  "meaningVi": "sự khởi hành",
+  "exampleEn": "The departure time is 7 a.m.",
+  "exampleVi": "Giờ khởi hành là 7 giờ sáng.",
+  "emoji": "🚦",
+  "topic": "Du lịch"
+ },
+ {
+  "word": "arrive",
+  "pos": "v",
+  "meaningVi": "đến nơi",
+  "exampleEn": "The bus will arrive at noon.",
+  "exampleVi": "Xe buýt sẽ đến lúc trưa.",
+  "emoji": "📍",
+  "topic": "Du lịch"
+ },
+ {
+  "word": "map",
+  "pos": "n",
+  "meaningVi": "bản đồ",
+  "exampleEn": "Can you show me on the map?",
+  "exampleVi": "Bạn chỉ giúp tôi trên bản đồ được không?",
+  "emoji": "🗺️",
+  "topic": "Du lịch"
+ },
+ {
+  "word": "tourist",
+  "pos": "n",
+  "meaningVi": "khách du lịch",
+  "exampleEn": "Many tourists visit Hanoi.",
+  "exampleVi": "Nhiều khách du lịch đến Hà Nội.",
+  "emoji": "📸",
+  "topic": "Du lịch"
+ },
+ {
+  "word": "hotel",
+  "pos": "n",
+  "meaningVi": "khách sạn",
+  "exampleEn": "The hotel is near the beach.",
+  "exampleVi": "Khách sạn gần bãi biển.",
+  "emoji": "🏨",
+  "topic": "Khách sạn"
+ },
+ {
+  "word": "room",
+  "pos": "n",
+  "meaningVi": "phòng",
+  "exampleEn": "My room is on the fifth floor.",
+  "exampleVi": "Phòng tôi ở tầng năm.",
+  "emoji": "🛏️",
+  "topic": "Khách sạn"
+ },
+ {
+  "word": "reception",
+  "pos": "n",
+  "meaningVi": "quầy lễ tân",
+  "exampleEn": "Please leave the key at reception.",
+  "exampleVi": "Hãy để lại chìa khóa ở lễ tân.",
+  "emoji": "🛎️",
+  "topic": "Khách sạn"
+ },
+ {
+  "word": "check-in",
+  "pos": "n",
+  "meaningVi": "nhận phòng",
+  "exampleEn": "Check-in starts at 2 p.m.",
+  "exampleVi": "Giờ nhận phòng bắt đầu lúc 2 giờ chiều.",
+  "emoji": "🔑",
+  "topic": "Khách sạn"
+ },
+ {
+  "word": "available",
+  "pos": "adj",
+  "meaningVi": "còn trống, sẵn có",
+  "exampleEn": "Is a room available tonight?",
+  "exampleVi": "Tối nay còn phòng trống không?",
+  "emoji": "🟢",
+  "topic": "Khách sạn"
+ },
+ {
+  "word": "breakfast",
+  "pos": "n",
+  "meaningVi": "bữa sáng",
+  "exampleEn": "Breakfast is included.",
+  "exampleVi": "Đã bao gồm bữa sáng.",
+  "emoji": "🍳",
+  "topic": "Khách sạn"
+ },
+ {
+  "word": "towel",
+  "pos": "n",
+  "meaningVi": "khăn tắm",
+  "exampleEn": "Could I have an extra towel?",
+  "exampleVi": "Cho tôi xin thêm một khăn tắm?",
+  "emoji": "🧺",
+  "topic": "Khách sạn"
+ },
+ {
+  "word": "guest",
+  "pos": "n",
+  "meaningVi": "khách",
+  "exampleEn": "The guests are very friendly.",
+  "exampleVi": "Các vị khách rất thân thiện.",
+  "emoji": "🧍",
+  "topic": "Khách sạn"
+ },
+ {
+  "word": "floor",
+  "pos": "n",
+  "meaningVi": "tầng",
+  "exampleEn": "The gym is on the top floor.",
+  "exampleVi": "Phòng gym ở tầng trên cùng.",
+  "emoji": "🏬",
+  "topic": "Khách sạn"
+ },
+ {
+  "word": "bill",
+  "pos": "n",
+  "meaningVi": "hóa đơn",
+  "exampleEn": "Can I pay the bill by card?",
+  "exampleVi": "Tôi trả hóa đơn bằng thẻ được không?",
+  "emoji": "🧾",
+  "topic": "Khách sạn"
+ },
+ {
+  "word": "restaurant",
+  "pos": "n",
+  "meaningVi": "nhà hàng",
+  "exampleEn": "This restaurant serves Vietnamese food.",
+  "exampleVi": "Nhà hàng này phục vụ món Việt.",
+  "emoji": "🍽️",
+  "topic": "Nhà hàng"
+ },
+ {
+  "word": "menu",
+  "pos": "n",
+  "meaningVi": "thực đơn",
+  "exampleEn": "Can I see the menu, please?",
+  "exampleVi": "Cho tôi xem thực đơn được không?",
+  "emoji": "📜",
+  "topic": "Nhà hàng"
+ },
+ {
+  "word": "order",
+  "pos": "v",
+  "meaningVi": "gọi món",
+  "exampleEn": "I'd like to order now.",
+  "exampleVi": "Tôi muốn gọi món bây giờ.",
+  "emoji": "🛎️",
+  "topic": "Nhà hàng"
+ },
+ {
+  "word": "waiter",
+  "pos": "n",
+  "meaningVi": "người phục vụ",
+  "exampleEn": "The waiter brought our drinks.",
+  "exampleVi": "Người phục vụ mang đồ uống tới.",
+  "emoji": "🤵",
+  "topic": "Nhà hàng"
+ },
+ {
+  "word": "delicious",
+  "pos": "adj",
+  "meaningVi": "ngon",
+  "exampleEn": "The soup is delicious.",
+  "exampleVi": "Món súp rất ngon.",
+  "emoji": "😋",
+  "topic": "Nhà hàng"
+ },
+ {
+  "word": "dessert",
+  "pos": "n",
+  "meaningVi": "món tráng miệng",
+  "exampleEn": "We had ice cream for dessert.",
+  "exampleVi": "Chúng tôi ăn kem tráng miệng.",
+  "emoji": "🍨",
+  "topic": "Nhà hàng"
+ },
+ {
+  "word": "drink",
+  "pos": "n",
+  "meaningVi": "đồ uống",
+  "exampleEn": "What would you like to drink?",
+  "exampleVi": "Bạn muốn uống gì?",
+  "emoji": "🥤",
+  "topic": "Nhà hàng"
+ },
+ {
+  "word": "table",
+  "pos": "n",
+  "meaningVi": "bàn",
+  "exampleEn": "A table for two, please.",
+  "exampleVi": "Cho một bàn hai người.",
+  "emoji": "🍴",
+  "topic": "Nhà hàng"
+ },
+ {
+  "word": "spicy",
+  "pos": "adj",
+  "meaningVi": "cay",
+  "exampleEn": "This dish is too spicy for me.",
+  "exampleVi": "Món này quá cay với tôi.",
+  "emoji": "🌶️",
+  "topic": "Nhà hàng"
+ },
+ {
+  "word": "tip",
+  "pos": "n",
+  "meaningVi": "tiền boa",
+  "exampleEn": "We left a small tip.",
+  "exampleVi": "Chúng tôi để lại ít tiền boa.",
+  "emoji": "💵",
+  "topic": "Nhà hàng"
+ },
+ {
+  "word": "shop",
+  "pos": "n",
+  "meaningVi": "cửa hàng",
+  "exampleEn": "The shop opens at 9 a.m.",
+  "exampleVi": "Cửa hàng mở cửa lúc 9 giờ sáng.",
+  "emoji": "🏪",
+  "topic": "Mua sắm"
+ },
+ {
+  "word": "price",
+  "pos": "n",
+  "meaningVi": "giá",
+  "exampleEn": "What is the price of this bag?",
+  "exampleVi": "Cái túi này giá bao nhiêu?",
+  "emoji": "🏷️",
+  "topic": "Mua sắm"
+ },
+ {
+  "word": "discount",
+  "pos": "n",
+  "meaningVi": "giảm giá",
+  "exampleEn": "There is a 20% discount today.",
+  "exampleVi": "Hôm nay giảm giá 20%.",
+  "emoji": "💸",
+  "topic": "Mua sắm"
+ },
+ {
+  "word": "customer",
+  "pos": "n",
+  "meaningVi": "khách hàng",
+  "exampleEn": "The customer asked for a refund.",
+  "exampleVi": "Khách hàng yêu cầu hoàn tiền.",
+  "emoji": "🧑‍💼",
+  "topic": "Mua sắm"
+ },
+ {
+  "word": "cash",
+  "pos": "n",
+  "meaningVi": "tiền mặt",
+  "exampleEn": "Do you accept cash?",
+  "exampleVi": "Bạn có nhận tiền mặt không?",
+  "emoji": "💴",
+  "topic": "Mua sắm"
+ },
+ {
+  "word": "receipt",
+  "pos": "n",
+  "meaningVi": "biên lai",
+  "exampleEn": "Please keep your receipt.",
+  "exampleVi": "Hãy giữ lại biên lai.",
+  "emoji": "🧾",
+  "topic": "Mua sắm"
+ },
+ {
+  "word": "size",
+  "pos": "n",
+  "meaningVi": "kích cỡ",
+  "exampleEn": "Do you have this shirt in a larger size?",
+  "exampleVi": "Áo này có cỡ lớn hơn không?",
+  "emoji": "📏",
+  "topic": "Mua sắm"
+ },
+ {
+  "word": "cheap",
+  "pos": "adj",
+  "meaningVi": "rẻ",
+  "exampleEn": "These shoes are cheap.",
+  "exampleVi": "Đôi giày này rẻ.",
+  "emoji": "🪙",
+  "topic": "Mua sắm"
+ },
+ {
+  "word": "expensive",
+  "pos": "adj",
+  "meaningVi": "đắt",
+  "exampleEn": "That phone is too expensive.",
+  "exampleVi": "Điện thoại đó quá đắt.",
+  "emoji": "💎",
+  "topic": "Mua sắm"
+ },
+ {
+  "word": "refund",
+  "pos": "n",
+  "meaningVi": "hoàn tiền",
+  "exampleEn": "I want a refund for this item.",
+  "exampleVi": "Tôi muốn được hoàn tiền món này.",
+  "emoji": "↩️",
+  "topic": "Mua sắm"
+ },
+ {
+  "word": "job",
+  "pos": "n",
+  "meaningVi": "công việc",
+  "exampleEn": "She found a new job.",
+  "exampleVi": "Cô ấy tìm được công việc mới.",
+  "emoji": "💼",
+  "topic": "Công việc"
+ },
+ {
+  "word": "interview",
+  "pos": "n",
+  "meaningVi": "phỏng vấn",
+  "exampleEn": "I have a job interview tomorrow.",
+  "exampleVi": "Ngày mai tôi có buổi phỏng vấn.",
+  "emoji": "🎤",
+  "topic": "Công việc"
+ },
+ {
+  "word": "salary",
+  "pos": "n",
+  "meaningVi": "lương",
+  "exampleEn": "The salary is paid monthly.",
+  "exampleVi": "Lương được trả hàng tháng.",
+  "emoji": "💰",
+  "topic": "Công việc"
+ },
+ {
+  "word": "experience",
+  "pos": "n",
+  "meaningVi": "kinh nghiệm",
+  "exampleEn": "He has five years of experience.",
+  "exampleVi": "Anh ấy có năm năm kinh nghiệm.",
+  "emoji": "🧠",
+  "topic": "Công việc"
+ },
+ {
+  "word": "apply",
+  "pos": "v",
+  "meaningVi": "nộp đơn",
+  "exampleEn": "I want to apply for this position.",
+  "exampleVi": "Tôi muốn ứng tuyển vị trí này.",
+  "emoji": "📨",
+  "topic": "Công việc"
+ },
+ {
+  "word": "position",
+  "pos": "n",
+  "meaningVi": "vị trí",
+  "exampleEn": "The position requires good English.",
+  "exampleVi": "Vị trí này yêu cầu tiếng Anh tốt.",
+  "emoji": "🎯",
+  "topic": "Công việc"
+ },
+ {
+  "word": "skill",
+  "pos": "n",
+  "meaningVi": "kỹ năng",
+  "exampleEn": "Communication is an important skill.",
+  "exampleVi": "Giao tiếp là kỹ năng quan trọng.",
+  "emoji": "🛠️",
+  "topic": "Công việc"
+ },
+ {
+  "word": "hire",
+  "pos": "v",
+  "meaningVi": "tuyển dụng",
+  "exampleEn": "The company will hire ten people.",
+  "exampleVi": "Công ty sẽ tuyển mười người.",
+  "emoji": "🤝",
+  "topic": "Công việc"
+ },
+ {
+  "word": "resume",
+  "pos": "n",
+  "meaningVi": "sơ yếu lý lịch",
+  "exampleEn": "Please send your resume by email.",
+  "exampleVi": "Vui lòng gửi CV qua email.",
+  "emoji": "📃",
+  "topic": "Công việc"
+ },
+ {
+  "word": "promotion",
+  "pos": "n",
+  "meaningVi": "sự thăng chức",
+  "exampleEn": "She got a promotion last year.",
+  "exampleVi": "Cô ấy được thăng chức năm ngoái.",
+  "emoji": "📈",
+  "topic": "Công việc"
+ },
+ {
+  "word": "traffic",
+  "pos": "n",
+  "meaningVi": "giao thông",
+  "exampleEn": "The traffic is heavy in the morning.",
+  "exampleVi": "Buổi sáng giao thông đông đúc.",
+  "emoji": "🚗",
+  "topic": "Giao thông"
+ },
+ {
+  "word": "bus",
+  "pos": "n",
+  "meaningVi": "xe buýt",
+  "exampleEn": "I take the bus to work.",
+  "exampleVi": "Tôi đi xe buýt đi làm.",
+  "emoji": "🚌",
+  "topic": "Giao thông"
+ },
+ {
+  "word": "station",
+  "pos": "n",
+  "meaningVi": "nhà ga",
+  "exampleEn": "The station is five minutes away.",
+  "exampleVi": "Nhà ga cách năm phút.",
+  "emoji": "🚉",
+  "topic": "Giao thông"
+ },
+ {
+  "word": "parking",
+  "pos": "n",
+  "meaningVi": "bãi đỗ xe",
+  "exampleEn": "Is there parking near here?",
+  "exampleVi": "Gần đây có chỗ đỗ xe không?",
+  "emoji": "🅿️",
+  "topic": "Giao thông"
+ },
+ {
+  "word": "delay",
+  "pos": "n",
+  "meaningVi": "sự chậm trễ",
+  "exampleEn": "Sorry for the delay.",
+  "exampleVi": "Xin lỗi vì sự chậm trễ.",
+  "emoji": "⌛",
+  "topic": "Giao thông"
+ },
+ {
+  "word": "street",
+  "pos": "n",
+  "meaningVi": "đường phố",
+  "exampleEn": "The bank is on this street.",
+  "exampleVi": "Ngân hàng ở trên con đường này.",
+  "emoji": "🛣️",
+  "topic": "Giao thông"
+ },
+ {
+  "word": "turn",
+  "pos": "v",
+  "meaningVi": "rẽ",
+  "exampleEn": "Turn left at the corner.",
+  "exampleVi": "Rẽ trái ở góc đường.",
+  "emoji": "↪️",
+  "topic": "Giao thông"
+ },
+ {
+  "word": "driver",
+  "pos": "n",
+  "meaningVi": "tài xế",
+  "exampleEn": "The driver was very careful.",
+  "exampleVi": "Tài xế lái rất cẩn thận.",
+  "emoji": "🧑‍✈️",
+  "topic": "Giao thông"
+ },
+ {
+  "word": "crowded",
+  "pos": "adj",
+  "meaningVi": "đông đúc",
+  "exampleEn": "The train was crowded.",
+  "exampleVi": "Tàu rất đông.",
+  "emoji": "👥",
+  "topic": "Giao thông"
+ },
+ {
+  "word": "commute",
+  "pos": "v",
+  "meaningVi": "đi lại (đi làm)",
+  "exampleEn": "I commute by motorbike.",
+  "exampleVi": "Tôi đi làm bằng xe máy.",
+  "emoji": "🛵",
+  "topic": "Giao thông"
+ },
+ {
+  "word": "doctor",
+  "pos": "n",
+  "meaningVi": "bác sĩ",
+  "exampleEn": "You should see a doctor.",
+  "exampleVi": "Bạn nên đi khám bác sĩ.",
+  "emoji": "🩺",
+  "topic": "Sức khỏe"
+ },
+ {
+  "word": "hospital",
+  "pos": "n",
+  "meaningVi": "bệnh viện",
+  "exampleEn": "He is in the hospital.",
+  "exampleVi": "Anh ấy đang ở bệnh viện.",
+  "emoji": "🏥",
+  "topic": "Sức khỏe"
+ },
+ {
+  "word": "appointment",
+  "pos": "n",
+  "meaningVi": "cuộc hẹn",
+  "exampleEn": "I have a dentist appointment.",
+  "exampleVi": "Tôi có hẹn với nha sĩ.",
+  "emoji": "📆",
+  "topic": "Sức khỏe"
+ },
+ {
+  "word": "medicine",
+  "pos": "n",
+  "meaningVi": "thuốc",
+  "exampleEn": "Take this medicine after meals.",
+  "exampleVi": "Uống thuốc này sau bữa ăn.",
+  "emoji": "💊",
+  "topic": "Sức khỏe"
+ },
+ {
+  "word": "headache",
+  "pos": "n",
+  "meaningVi": "đau đầu",
+  "exampleEn": "I have a bad headache.",
+  "exampleVi": "Tôi bị đau đầu nặng.",
+  "emoji": "🤕",
+  "topic": "Sức khỏe"
+ },
+ {
+  "word": "exercise",
+  "pos": "v",
+  "meaningVi": "tập thể dục",
+  "exampleEn": "I exercise three times a week.",
+  "exampleVi": "Tôi tập thể dục ba lần một tuần.",
+  "emoji": "🏃",
+  "topic": "Sức khỏe"
+ },
+ {
+  "word": "healthy",
+  "pos": "adj",
+  "meaningVi": "khỏe mạnh",
+  "exampleEn": "Eating vegetables keeps you healthy.",
+  "exampleVi": "Ăn rau giúp bạn khỏe mạnh.",
+  "emoji": "🥦",
+  "topic": "Sức khỏe"
+ },
+ {
+  "word": "rest",
+  "pos": "v",
+  "meaningVi": "nghỉ ngơi",
+  "exampleEn": "You need to rest today.",
+  "exampleVi": "Hôm nay bạn cần nghỉ ngơi.",
+  "emoji": "😴",
+  "topic": "Sức khỏe"
+ },
+ {
+  "word": "pharmacy",
+  "pos": "n",
+  "meaningVi": "nhà thuốc",
+  "exampleEn": "The pharmacy closes at 10 p.m.",
+  "exampleVi": "Nhà thuốc đóng cửa lúc 10 giờ tối.",
+  "emoji": "⚕️",
+  "topic": "Sức khỏe"
+ },
+ {
+  "word": "insurance",
+  "pos": "n",
+  "meaningVi": "bảo hiểm",
+  "exampleEn": "Does your insurance cover this?",
+  "exampleVi": "Bảo hiểm của bạn có chi trả việc này không?",
+  "emoji": "🛡️",
+  "topic": "Sức khỏe"
+ },
+ {
+  "word": "weather",
+  "pos": "n",
+  "meaningVi": "thời tiết",
+  "exampleEn": "The weather is nice today.",
+  "exampleVi": "Hôm nay thời tiết đẹp.",
+  "emoji": "🌤️",
+  "topic": "Hằng ngày"
+ },
+ {
+  "word": "weekend",
+  "pos": "n",
+  "meaningVi": "cuối tuần",
+  "exampleEn": "What do you do on the weekend?",
+  "exampleVi": "Cuối tuần bạn làm gì?",
+  "emoji": "🎉",
+  "topic": "Hằng ngày"
+ },
+ {
+  "word": "family",
+  "pos": "n",
+  "meaningVi": "gia đình",
+  "exampleEn": "I live with my family.",
+  "exampleVi": "Tôi sống cùng gia đình.",
+  "emoji": "👨‍👩‍👧",
+  "topic": "Hằng ngày"
+ },
+ {
+  "word": "hobby",
+  "pos": "n",
+  "meaningVi": "sở thích",
+  "exampleEn": "My hobby is reading.",
+  "exampleVi": "Sở thích của tôi là đọc sách.",
+  "emoji": "📚",
+  "topic": "Hằng ngày"
+ },
+ {
+  "word": "borrow",
+  "pos": "v",
+  "meaningVi": "mượn",
+  "exampleEn": "Can I borrow your pen?",
+  "exampleVi": "Tôi mượn bút của bạn được không?",
+  "emoji": "🖊️",
+  "topic": "Hằng ngày"
+ },
+ {
+  "word": "busy",
+  "pos": "adj",
+  "meaningVi": "bận",
+  "exampleEn": "I'm busy this afternoon.",
+  "exampleVi": "Chiều nay tôi bận.",
+  "emoji": "🏃‍♂️",
+  "topic": "Hằng ngày"
+ },
+ {
+  "word": "free",
+  "pos": "adj",
+  "meaningVi": "rảnh",
+  "exampleEn": "Are you free tonight?",
+  "exampleVi": "Tối nay bạn rảnh không?",
+  "emoji": "🆓",
+  "topic": "Hằng ngày"
+ },
+ {
+  "word": "invite",
+  "pos": "v",
+  "meaningVi": "mời",
+  "exampleEn": "She invited me to her party.",
+  "exampleVi": "Cô ấy mời tôi đến bữa tiệc.",
+  "emoji": "💌",
+  "topic": "Hằng ngày"
+ },
+ {
+  "word": "cook",
+  "pos": "v",
+  "meaningVi": "nấu ăn",
+  "exampleEn": "I cook dinner every night.",
+  "exampleVi": "Tôi nấu bữa tối mỗi tối.",
+  "emoji": "🍲",
+  "topic": "Hằng ngày"
+ },
+ {
+  "word": "clean",
+  "pos": "v",
+  "meaningVi": "dọn dẹp",
+  "exampleEn": "We clean the house on Sunday.",
+  "exampleVi": "Chúng tôi dọn nhà vào Chủ nhật.",
+  "emoji": "🧹",
+  "topic": "Hằng ngày"
+ }
+]
