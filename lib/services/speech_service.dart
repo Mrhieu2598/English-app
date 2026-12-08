@@ -1,10 +1,12 @@
+import 'package:flutter/foundation.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 /// Nhận dạng giọng nói (dùng dịch vụ có sẵn của Android, miễn phí).
 class SpeechService {
-  SpeechService._();
-  static final SpeechService instance = SpeechService._();
-  final _stt = SpeechToText();
+  @visibleForTesting
+  SpeechService();
+  static SpeechService instance = SpeechService();
+  late final SpeechToText _stt = SpeechToText();
   bool _ready = false;
 
   bool get isListening => _stt.isListening;

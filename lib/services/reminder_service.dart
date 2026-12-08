@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
@@ -7,18 +9,46 @@ import 'package:timezone/timezone.dart' as tz;
 import 'db.dart';
 import 'settings.dart';
 
+/// Cấu hình nhắc học (tách ra để tính toán và test dễ).
+class ReminderPlan {
+  final int startHour, startMinute, intervalMinutes, cutoffHour, cutoffMinute;
+  final bool untilConfirmed;
+  const ReminderPlan({
+    this.startHour = 19,
+    this.startMinute = 30,
+    this.intervalMinutes = 10,
+    this.untilConfirmed = true,
+    this.cutoffHour = 23,
+    this.cutoffMinute = 30,
+  });
+
+  factory ReminderPlan.fromSettings(Settings s) => ReminderPlan(
+        startHour: s.startHour,
+        startMinute: s.startMinute,
+        intervalMinutes: s.intervalMinutes,
+        untilConfirmed: s.untilConfirmed,
+        cutoffHour: s.cutoffHour,
+        cutoffMinute: s.cutoffMinute,
+      );
+}
+
 /// Nhắc giờ học: đặt sẵn một chuỗi thông báo cách nhau N phút,
 /// bắt đầu từ giờ học. Bấm "Bắt đầu học" thì huỷ chuỗi hôm nay
 /// và đặt chuỗi cho ngày mai.
 class ReminderService {
-  ReminderService._();
-  static final ReminderService instance = ReminderService._();
+  @visibleForTesting
+  ReminderService();
+  static ReminderService instance = ReminderService();
 
-  final plugin = FlutterLocalNotificationsPlugin();
+  late final FlutterLocalNotificationsPlugin plugin =
+      FlutterLocalNotificationsPlugin();
 
   /// Android cho mỗi app tối đa 500 báo thức; giữ dưới mức đó.
   static const maxScheduled = 200;
   static const confirmPayload = 'confirm';
+
+  /// Số thông báo đang được đặt (để màn hình Cài đặt hiển thị).
+  final scheduledCount = ValueNotifier<int?>(null);
 
   static const _details = NotificationDetails(
     android: AndroidNotificationDetails(
@@ -61,80 +91,117 @@ class ReminderService {
     await android?.requestExactAlarmsPermission();
   }
 
-  /// Tính lại và đặt toàn bộ chuỗi nhắc. Gọi mỗi lần mở app,
-  /// sau khi xác nhận, và sau khi đổi cài đặt.
-  Future<int> reschedule() async {
-    await plugin.cancelAll();
-    final s = Settings.instance;
-    if (!s.reminderEnabled) return 0;
+  /// Tính các mốc nhắc. Hàm thuần, không gọi plugin.
+  static List<tz.TZDateTime> planTimes({
+    required tz.TZDateTime now,
+    required bool doneToday,
+    required ReminderPlan plan,
+  }) {
+    final loc = now.location;
+    tz.TZDateTime at(tz.TZDateTime d, int h, int m) =>
+        tz.TZDateTime(loc, d.year, d.month, d.day, h, m);
+    tz.TZDateTime endFor(tz.TZDateTime start) {
+      if (plan.untilConfirmed) return start.add(const Duration(days: 1));
+      var end = at(start, plan.cutoffHour, plan.cutoffMinute);
+      if (!end.isAfter(start)) end = end.add(const Duration(days: 1));
+      return end;
+    }
 
-    final now = tz.TZDateTime.now(tz.local);
-    var start = tz.TZDateTime(
-        tz.local, now.year, now.month, now.day, s.startHour, s.startMinute);
-    var end = _endFor(start, s);
-
-    // Hôm nay đã học, hoặc đã qua giờ chốt -> chuyển sang ngày mai.
-    final doneToday = await AppDb.instance.confirmedOn(now);
-    if (doneToday || !now.isBefore(end)) {
+    final step = Duration(minutes: plan.intervalMinutes);
+    var start = at(now, plan.startHour, plan.startMinute);
+    // Nếu giờ học hôm qua chưa hết khung nhắc (vd. chốt sau nửa đêm) thì vẫn tính.
+    final yesterday = start.subtract(const Duration(days: 1));
+    if (!plan.untilConfirmed && now.isBefore(endFor(yesterday)) && !doneToday) {
+      start = yesterday;
+    }
+    if (doneToday || !now.isBefore(endFor(start))) {
       start = start.add(const Duration(days: 1));
-      end = _endFor(start, s);
     } else if (start.isBefore(now)) {
-      // Đang trong khung nhắc mà chưa học: nhắc lại ngay từ mốc kế tiếp
-      // (tối thiểu sau 1 phút).
-      final step = Duration(minutes: s.intervalMinutes);
+      // Đang trong khung nhắc mà chưa học: nhắc lại từ mốc kế tiếp.
       while (start.isBefore(now.add(const Duration(minutes: 1)))) {
         start = start.add(step);
       }
     }
 
-    // Danh sách các mốc nhắc.
-    final step = Duration(minutes: s.intervalMinutes);
     final times = <tz.TZDateTime>[];
-    if (s.untilConfirmed) {
-      // Nhắc liên tục cho tới khi xác nhận (tối đa maxScheduled lần,
-      // khoảng 33 giờ). Mỗi lần mở app chuỗi được đặt lại.
+    if (plan.untilConfirmed) {
       for (var t = start; times.length < maxScheduled; t = t.add(step)) {
         times.add(t);
       }
     } else {
-      // Có giờ chốt: đặt sẵn cho nhiều ngày liền, phòng khi không mở app.
+      // Có giờ chốt: đặt sẵn nhiều ngày liền, phòng khi không mở app.
+      var dayStart = start;
       for (var day = 0; day < 7 && times.length < maxScheduled; day++) {
-        var t = day == 0
-            ? start
-            : _at(start.add(Duration(days: day)), s.startHour, s.startMinute);
-        final e = _endFor(_at(t, s.startHour, s.startMinute), s);
-        for (; t.isBefore(e) && times.length < maxScheduled; t = t.add(step)) {
+        final base = at(dayStart, plan.startHour, plan.startMinute);
+        final e = endFor(base);
+        for (var t = dayStart; t.isBefore(e) && times.length < maxScheduled; t = t.add(step)) {
           times.add(t);
         }
+        dayStart = base.add(const Duration(days: 1));
       }
     }
-
-    for (var i = 0; i < times.length; i++) {
-      final first = i == 0 ||
-          times[i].difference(times[i - 1]) > step; // mốc đầu của mỗi ngày
-      await plugin.zonedSchedule(
-        id: i,
-        scheduledDate: times[i],
-        notificationDetails: _details,
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        title: first ? 'Đến giờ học tiếng Anh rồi!' : 'Bạn chưa vào học đâu nhé',
-        body: 'Mở app và bấm "Bắt đầu học" để tắt nhắc nhở.',
-        payload: confirmPayload,
-      );
-    }
-    debugPrint('Đã đặt ${times.length} thông báo, từ $start');
-    return times.length;
+    return times;
   }
 
-  tz.TZDateTime _at(tz.TZDateTime d, int h, int m) =>
-      tz.TZDateTime(tz.local, d.year, d.month, d.day, h, m);
+  Future<int>? _running;
+  bool _again = false;
 
-  /// Giờ chốt của ngày bắt đầu bằng [start] (chỉ dùng khi có giờ chốt).
-  tz.TZDateTime _endFor(tz.TZDateTime start, Settings s) {
-    if (s.untilConfirmed) return start.add(const Duration(days: 1));
-    var end = _at(start, s.cutoffHour, s.cutoffMinute);
-    if (!end.isAfter(start)) end = end.add(const Duration(days: 1));
-    return end;
+  /// Tính lại và đặt toàn bộ chuỗi nhắc. Chạy nền, không chặn giao diện;
+  /// gọi nhiều lần liên tiếp thì chỉ chạy thêm một lần cuối.
+  Future<int> reschedule() {
+    if (_running != null) {
+      _again = true;
+      return _running!;
+    }
+    final f = _doReschedule().whenComplete(() {
+      _running = null;
+      if (_again) {
+        _again = false;
+        reschedule();
+      }
+    });
+    _running = f;
+    return f;
+  }
+
+  Future<int> _doReschedule() async {
+    try {
+      await plugin.cancelAll();
+      final s = Settings.instance;
+      if (!s.reminderEnabled) {
+        scheduledCount.value = 0;
+        return 0;
+      }
+      final now = tz.TZDateTime.now(tz.local);
+      final times = planTimes(
+        now: now,
+        doneToday: await AppDb.instance.confirmedOn(DateTime.now()),
+        plan: ReminderPlan.fromSettings(s),
+      );
+      final step = Duration(minutes: s.intervalMinutes);
+      // Đặt theo từng nhóm 25 cái song song cho nhanh.
+      for (var i = 0; i < times.length; i += 25) {
+        final batch = <Future<void>>[];
+        for (var j = i; j < i + 25 && j < times.length; j++) {
+          final first = j == 0 || times[j].difference(times[j - 1]) > step;
+          batch.add(plugin.zonedSchedule(
+            id: j,
+            scheduledDate: times[j],
+            notificationDetails: _details,
+            androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+            title: first ? 'Đến giờ học tiếng Anh rồi! 📚' : 'Bạn chưa vào học đâu nhé ⏰',
+            body: 'Mở app và bấm "Bắt đầu học" để tắt nhắc nhở.',
+            payload: confirmPayload,
+          ));
+        }
+        await Future.wait(batch);
+      }
+      scheduledCount.value = times.length;
+      return times.length;
+    } catch (e) {
+      debugPrint('Lỗi đặt nhắc: $e');
+      return 0;
+    }
   }
 
   /// Gửi thử một thông báo ngay để kiểm tra.

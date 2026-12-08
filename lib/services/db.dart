@@ -15,8 +15,9 @@ class AppDb {
   /// Khoảng cách ôn tập (ngày) theo số lần nhớ liên tiếp.
   static const reviewSteps = [1, 3, 7, 14, 30, 60];
 
-  Future<void> open() async {
-    final path = p.join(await getDatabasesPath(), 'english_app.db');
+  /// [path] = inMemoryDatabasePath trong test.
+  Future<void> open({String? path}) async {
+    path ??= p.join(await getDatabasesPath(), 'english_app.db');
     _db = await openDatabase(path, version: 1, onCreate: (db, _) async {
       await db.execute('''CREATE TABLE words(
         id INTEGER PRIMARY KEY AUTOINCREMENT, word TEXT, pos TEXT,
@@ -56,6 +57,8 @@ class AppDb {
     });
   }
 
+  Future<void> close() => _db.close();
+
   static const _select = '''SELECT w.*, u.status, u.interval_days, u.due,
       u.correct, u.wrong FROM words w LEFT JOIN user_words u ON u.word_id = w.id''';
 
@@ -84,19 +87,29 @@ class AppDb {
     return rows.map(Word.fromRow).toList();
   }
 
+  Future<int> _count(String sql, [List<Object?> args = const []]) async =>
+      Sqflite.firstIntValue(await _db.rawQuery(sql, args)) ?? 0;
+
+  Future<int> countDue() => _count(
+      'SELECT COUNT(*) FROM user_words WHERE due <= ?',
+      [DateTime.now().millisecondsSinceEpoch]);
+  Future<int> countLearned() => _count('SELECT COUNT(*) FROM user_words');
+  Future<int> countNew() => _count(
+      'SELECT COUNT(*) FROM words w LEFT JOIN user_words u ON u.word_id = w.id WHERE u.word_id IS NULL');
+
   Future<List<Word>> learnedWords() async {
     final rows = await _db.rawQuery('$_select WHERE u.word_id IS NOT NULL');
     return rows.map(Word.fromRow).toList();
   }
 
-  Future<Map<String, int>> topicProgress() async {
+  /// Tiến độ mỗi chủ đề: (số từ đã học, tổng số từ).
+  Future<Map<String, (int, int)>> topicProgress() async {
     final rows = await _db.rawQuery('''SELECT w.topic, COUNT(*) total,
-        SUM(CASE WHEN u.status = 'known' THEN 1 ELSE 0 END) known
+        SUM(CASE WHEN u.word_id IS NOT NULL THEN 1 ELSE 0 END) learned
         FROM words w LEFT JOIN user_words u ON u.word_id = w.id GROUP BY w.topic''');
     return {
       for (final r in rows)
-        r['topic'] as String:
-            (((r['known'] as int? ?? 0) * 100) / (r['total'] as int)).round()
+        r['topic'] as String: ((r['learned'] as int?) ?? 0, r['total'] as int)
     };
   }
 

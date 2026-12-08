@@ -4,6 +4,7 @@ import '../models.dart';
 import '../services/db.dart';
 import '../services/media_service.dart';
 import '../services/speech_service.dart';
+import '../theme.dart';
 
 /// Lật lần lượt từng thẻ từ. Bấm "Nhớ rồi" / "Chưa nhớ" để ghi kết quả.
 class LearnScreen extends StatefulWidget {
@@ -17,9 +18,11 @@ class LearnScreen extends StatefulWidget {
 
 class _LearnScreenState extends State<LearnScreen> {
   int _i = 0;
+  int _remembered = 0;
   bool _showMeaning = false;
   String? _heard;
   bool _listening = false;
+  bool _busy = false;
 
   Word get _w => widget.words[_i];
 
@@ -32,45 +35,49 @@ class _LearnScreenState extends State<LearnScreen> {
   @override
   void dispose() {
     MediaService.instance.stop();
+    SpeechService.instance.stop();
     super.dispose();
   }
 
   Future<void> _prepare() async {
     if (widget.words.isEmpty) return;
-    await MediaService.instance.ensureMedia(_w);
-    if (!mounted) return;
+    final w = _w;
+    await MediaService.instance.ensureMedia(w);
+    if (!mounted || w != _w) return; // đã sang từ khác
     setState(() {});
-    MediaService.instance.playWord(_w);
+    MediaService.instance.playWord(w);
   }
 
   Future<void> _answer(bool remembered) async {
-    await AppDb.instance.recordAnswer(_w, remembered);
-    if (_i + 1 >= widget.words.length) {
-      if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (_) => AlertDialog(
-          title: const Text('Xong rồi! 🎉'),
-          content: Text('Bạn đã đi hết ${widget.words.length} từ.'),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('OK')),
-          ],
-        ),
-      );
-      if (mounted) Navigator.of(context).pop();
-      return;
+    if (_busy) return;
+    _busy = true;
+    try {
+      await AppDb.instance.recordAnswer(_w, remembered);
+      if (remembered) _remembered++;
+      if (_i + 1 >= widget.words.length) {
+        if (!mounted) return;
+        await showResultDialog(
+          context,
+          emoji: '🎉',
+          title: 'Xong rồi!',
+          message: 'Bạn đã đi hết ${widget.words.length} từ, nhớ được $_remembered từ.',
+        );
+        if (mounted) Navigator.of(context).pop();
+        return;
+      }
+      setState(() {
+        _i++;
+        _showMeaning = false;
+        _heard = null;
+      });
+      _prepare();
+    } finally {
+      _busy = false;
     }
-    setState(() {
-      _i++;
-      _showMeaning = false;
-      _heard = null;
-    });
-    _prepare();
   }
 
   Future<void> _tryPronounce() async {
+    await MediaService.instance.stop();
     setState(() {
       _listening = true;
       _heard = null;
@@ -98,91 +105,242 @@ class _LearnScreenState extends State<LearnScreen> {
       );
     }
     final w = _w;
-    final theme = Theme.of(context);
+    final style = TopicStyle.of(w.topic);
     final heardOk = _heard != null &&
         _heard!.toLowerCase().contains(w.word.toLowerCase().replaceAll('-', ' '));
     return Scaffold(
-      appBar: AppBar(title: Text('${widget.title} · ${_i + 1}/${widget.words.length}')),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          SizedBox(
-            height: 180,
-            child: Center(
-              child: (w.imageUrl != null && w.imageUrl!.isNotEmpty)
-                  ? ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: Image.network(w.imageUrl!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stack) =>
-                              Text(w.emoji, style: const TextStyle(fontSize: 96))),
-                    )
-                  : Text(w.emoji, style: const TextStyle(fontSize: 96)),
+      appBar: AppBar(
+        title: Text(widget.title),
+        actions: [
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: Text('${_i + 1}/${widget.words.length}',
+                  style: TextStyle(fontWeight: FontWeight.w700, color: style.color)),
             ),
           ),
+        ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: RoundProgress(value: (_i + 1) / widget.words.length, color: style.color),
+          ),
+        ),
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+                children: [
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 300),
+                    transitionBuilder: (child, anim) => FadeTransition(
+                      opacity: anim,
+                      child: SlideTransition(
+                        position: Tween(begin: const Offset(0.15, 0), end: Offset.zero)
+                            .animate(anim),
+                        child: child,
+                      ),
+                    ),
+                    child: _WordCard(
+                      key: ValueKey(w.id),
+                      word: w,
+                      style: style,
+                      onPlay: () => MediaService.instance.playWord(w),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  AnimatedCrossFade(
+                    duration: const Duration(milliseconds: 250),
+                    crossFadeState:
+                        _showMeaning ? CrossFadeState.showSecond : CrossFadeState.showFirst,
+                    firstChild: SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        key: const Key('show-meaning'),
+                        icon: const Icon(Icons.visibility_rounded),
+                        label: const Text('Xem nghĩa'),
+                        onPressed: () => setState(() => _showMeaning = true),
+                      ),
+                    ),
+                    secondChild: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(w.meaningVi,
+                                style: TextStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w800,
+                                    color: style.color)),
+                            const SizedBox(height: 10),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(w.exampleEn,
+                                          style: const TextStyle(
+                                              fontSize: 16, fontWeight: FontWeight.w600)),
+                                      const SizedBox(height: 2),
+                                      Text(w.exampleVi,
+                                          style: const TextStyle(color: Colors.black54)),
+                                    ],
+                                  ),
+                                ),
+                                IconButton(
+                                  color: style.color,
+                                  icon: const Icon(Icons.volume_up_rounded),
+                                  onPressed: () => MediaService.instance.speak(w.exampleEn),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.orange,
+                        side: const BorderSide(color: AppColors.orange, width: 1.5),
+                      ),
+                      icon: Icon(_listening ? Icons.graphic_eq_rounded : Icons.mic_rounded),
+                      label: Text(_listening ? 'Đang nghe...' : 'Đọc thử'),
+                      onPressed: _listening ? null : _tryPronounce,
+                    ),
+                  ),
+                  if (_heard != null && _heard!.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    ResultBanner(
+                      ok: heardOk,
+                      text: heardOk
+                          ? 'Chuẩn! App nghe được: "$_heard"'
+                          : 'App nghe thành: "$_heard". Nghe lại và thử lần nữa.',
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      key: const Key('btn-forgot'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.red.withValues(alpha: 0.12),
+                        foregroundColor: AppColors.red,
+                      ),
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => _answer(false),
+                      label: const Text('Chưa nhớ'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton.icon(
+                      key: const Key('btn-remember'),
+                      style: FilledButton.styleFrom(backgroundColor: AppColors.green),
+                      icon: const Icon(Icons.check_rounded),
+                      onPressed: () => _answer(true),
+                      label: const Text('Nhớ rồi'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _WordCard extends StatelessWidget {
+  final Word word;
+  final TopicStyle style;
+  final VoidCallback onPlay;
+  const _WordCard({super.key, required this.word, required this.style, required this.onPlay});
+
+  @override
+  Widget build(BuildContext context) {
+    final w = word;
+    final emoji = Text(w.emoji, style: const TextStyle(fontSize: 72));
+    return GradientCard(
+      gradient: style.gradient,
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+      child: Column(
+        children: [
+          Container(
+            width: 150,
+            height: 150,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.25),
+              borderRadius: BorderRadius.circular(28),
+            ),
+            clipBehavior: Clip.antiAlias,
+            alignment: Alignment.center,
+            child: (w.imageUrl != null && w.imageUrl!.isNotEmpty)
+                ? Image.network(
+                    w.imageUrl!,
+                    width: 150,
+                    height: 150,
+                    fit: BoxFit.cover,
+                    frameBuilder: (context, child, frame, sync) => AnimatedOpacity(
+                      opacity: frame == null ? 0 : 1,
+                      duration: const Duration(milliseconds: 250),
+                      child: frame == null ? emoji : child,
+                    ),
+                    errorBuilder: (context, error, stack) => emoji,
+                  )
+                : emoji,
+          ),
           const SizedBox(height: 16),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(w.word,
+                style: const TextStyle(
+                    fontSize: 40, fontWeight: FontWeight.w800, color: Colors.white)),
+          ),
+          const SizedBox(height: 4),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(w.word, style: theme.textTheme.displaySmall),
-              IconButton(
-                iconSize: 36,
-                icon: const Icon(Icons.volume_up),
-                onPressed: () => MediaService.instance.playWord(w),
+              if ((w.ipa ?? '').isNotEmpty)
+                Text(w.ipa!, style: const TextStyle(fontSize: 18, color: Colors.white)),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.25),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(w.pos,
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
               ),
             ],
           ),
-          Text('${w.ipa ?? ''}  (${w.pos})',
-              textAlign: TextAlign.center, style: theme.textTheme.titleMedium),
-          const SizedBox(height: 16),
-          if (_showMeaning) ...[
-            Text(w.meaningVi,
-                textAlign: TextAlign.center, style: theme.textTheme.headlineSmall),
-            const SizedBox(height: 12),
-            ListTile(
-              title: Text(w.exampleEn),
-              subtitle: Text(w.exampleVi),
-              trailing: IconButton(
-                icon: const Icon(Icons.volume_up_outlined),
-                onPressed: () => MediaService.instance.speak(w.exampleEn),
-              ),
-            ),
-          ] else
-            OutlinedButton(
-              onPressed: () => setState(() => _showMeaning = true),
-              child: const Text('Xem nghĩa'),
-            ),
           const SizedBox(height: 12),
-          OutlinedButton.icon(
-            icon: Icon(_listening ? Icons.mic : Icons.mic_none),
-            label: Text(_listening ? 'Đang nghe...' : 'Đọc thử'),
-            onPressed: _listening ? null : _tryPronounce,
-          ),
-          if (_heard != null && _heard!.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                heardOk ? '✅ Chuẩn! App nghe được: "$_heard"' : '❌ App nghe thành: "$_heard". Nghe lại và thử lần nữa.',
-                textAlign: TextAlign.center,
-              ),
+          IconButton.filled(
+            key: const Key('play-word'),
+            style: IconButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: style.color,
             ),
-          const SizedBox(height: 24),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => _answer(false),
-                  child: const Text('Chưa nhớ'),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: FilledButton(
-                  onPressed: () => _answer(true),
-                  child: const Text('Nhớ rồi'),
-                ),
-              ),
-            ],
+            iconSize: 32,
+            icon: const Icon(Icons.volume_up_rounded),
+            onPressed: onPlay,
           ),
         ],
       ),

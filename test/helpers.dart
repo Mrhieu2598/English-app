@@ -1,0 +1,125 @@
+import 'package:english_app/models.dart';
+import 'package:english_app/services/db.dart';
+import 'package:english_app/services/gemini_service.dart';
+import 'package:english_app/services/media_service.dart';
+import 'package:english_app/services/reminder_service.dart';
+import 'package:english_app/services/settings.dart';
+import 'package:english_app/services/speech_service.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:timezone/data/latest_all.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
+
+class FakeMedia extends MediaService {
+  final spoken = <String>[];
+  @override
+  Future<void> init() async {}
+  @override
+  Future<void> ensureMedia(Word w) async => w.ipa ??= '/test/';
+  @override
+  Future<void> playWord(Word w) async => spoken.add(w.word);
+  @override
+  Future<void> speak(String text) async => spoken.add(text);
+  @override
+  Future<void> stop() async {}
+}
+
+class FakeSpeech extends SpeechService {
+  String nextText = 'office';
+  @override
+  Future<bool> init() async => true;
+  @override
+  bool get isListening => false;
+  @override
+  Future<bool> listen({required void Function(String text, bool isFinal) onText}) async {
+    onText(nextText, true);
+    return true;
+  }
+
+  @override
+  Future<void> stop() async {}
+}
+
+class FakeReminder extends ReminderService {
+  int rescheduled = 0;
+  @override
+  Future<void> init(void Function(String? payload) onTap) async {}
+  @override
+  Future<bool> launchedFromNotification() async => false;
+  @override
+  Future<void> requestPermissions() async {}
+  @override
+  Future<int> reschedule() async {
+    rescheduled++;
+    scheduledCount.value = 200;
+    return 200;
+  }
+
+  @override
+  Future<void> testNow() async {}
+}
+
+class FakeGemini extends GeminiService {
+  final chats = <List<ChatMessage>>[];
+  bool fail = false;
+  @override
+  Future<ChatMessage> chat({
+    required String scenario,
+    required List<ChatMessage> history,
+    required List<String> learnedWords,
+  }) async {
+    chats.add(List.of(history));
+    if (fail) throw GeminiException('Gemini API key không đúng.');
+    final userTurns = history.where((m) => m.role == 'user').length;
+    return ChatMessage(
+      'ai',
+      userTurns == 1 ? 'Hello! What is your name?' : 'Nice to meet you! Where are you from?',
+      userTurns == 1 ? null : 'My name is Hieu. (Viết hoa tên riêng)',
+    );
+  }
+
+  @override
+  Future<Map<String, dynamic>> gradeWriting({
+    required String task,
+    required List<String> requiredWords,
+    required String answer,
+  }) async =>
+      {
+        'score': 8,
+        'comment': 'Tốt lắm!',
+        'errors': ['Thiếu mạo từ "a"'],
+        'corrected': answer,
+      };
+}
+
+late FakeMedia media;
+late FakeSpeech speech;
+late FakeReminder reminder;
+late FakeGemini gemini;
+
+/// Khởi tạo app với dữ liệu sạch và các dịch vụ giả.
+Future<void> setUpApp() async {
+  tzdata.initializeTimeZones();
+  tz.setLocalLocation(tz.getLocation('Asia/Bangkok'));
+  sqfliteFfiInit();
+  databaseFactory = databaseFactoryFfiNoIsolate;
+  SharedPreferences.setMockInitialValues({});
+  Settings.fakeSecure = {};
+  await Settings.instance.load();
+  await AppDb.instance.open(path: inMemoryDatabasePath);
+  MediaService.instance = media = FakeMedia();
+  SpeechService.instance = speech = FakeSpeech();
+  ReminderService.instance = reminder = FakeReminder();
+  GeminiService.instance = gemini = FakeGemini();
+}
+
+Future<void> tearDownApp() => AppDb.instance.close();
+
+/// Kích thước màn hình điện thoại thường (392 x 851 dp).
+void usePhoneSize(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1080, 2340);
+  tester.view.devicePixelRatio = 2.75;
+  addTearDown(tester.view.reset);
+}

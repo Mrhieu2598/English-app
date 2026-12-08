@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -9,6 +10,15 @@ class Settings {
   static final Settings instance = Settings._();
   late SharedPreferences _p;
   final _secure = const FlutterSecureStorage();
+
+  /// Trong test: lưu key vào bộ nhớ thay vì secure storage.
+  @visibleForTesting
+  static Map<String, String>? fakeSecure;
+  Future<String?> _read(String k) async =>
+      fakeSecure != null ? fakeSecure![k] : _secure.read(key: k);
+  Future<void> _write(String k, String v) async => fakeSecure != null
+      ? fakeSecure![k] = v
+      : _secure.write(key: k, value: v);
 
   Future<void> load() async => _p = await SharedPreferences.getInstance();
 
@@ -42,8 +52,8 @@ class Settings {
       _p.getString('geminiModel') ?? GeminiService.defaultModel;
   Future<void> setGeminiModel(String v) => _p.setString('geminiModel', v.trim());
 
-  Future<String?> geminiKey() => _secure.read(key: 'geminiKey');
-  Future<void> setGeminiKey(String v) => _secure.write(key: 'geminiKey', value: v.trim());
-  Future<String?> pixabayKey() => _secure.read(key: 'pixabayKey');
-  Future<void> setPixabayKey(String v) => _secure.write(key: 'pixabayKey', value: v.trim());
+  Future<String?> geminiKey() => _read('geminiKey');
+  Future<void> setGeminiKey(String v) => _write('geminiKey', v.trim());
+  Future<String?> pixabayKey() => _read('pixabayKey');
+  Future<void> setPixabayKey(String v) => _write('pixabayKey', v.trim());
 }

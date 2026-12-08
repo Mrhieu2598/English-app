@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:audioplayers/audioplayers.dart';
@@ -11,16 +12,17 @@ import 'settings.dart';
 
 /// Phiên âm, âm thanh và hình minh hoạ cho từ vựng.
 class MediaService {
-  MediaService._();
-  static final MediaService instance = MediaService._();
+  @visibleForTesting
+  MediaService();
+  static MediaService instance = MediaService();
 
-  final tts = FlutterTts();
-  final _player = AudioPlayer();
+  late final FlutterTts tts = FlutterTts();
+  late final AudioPlayer _player = AudioPlayer();
 
   Future<void> init() async {
     await tts.setLanguage('en-US');
     await tts.setSpeechRate(0.42); // chậm cho người mới học
-    await tts.awaitSpeakCompletion(true);
+    await tts.awaitSpeakCompletion(false);
   }
 
   /// Lấy IPA + link âm thanh (Free Dictionary API) và ảnh (Pixabay, nếu có key).
@@ -87,9 +89,10 @@ class MediaService {
     await speak(w.word);
   }
 
+  /// Đọc to [text]. Không chờ đọc xong, để giao diện không bị khựng.
   Future<void> speak(String text) async {
     await tts.stop();
-    await tts.speak(text);
+    unawaited(tts.speak(text));
   }
 
   Future<void> stop() async {

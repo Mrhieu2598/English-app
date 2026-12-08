@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../models.dart';
@@ -14,8 +15,9 @@ class GeminiException implements Exception {
 
 /// Gọi Gemini API (Google AI Studio). Key nhập trong màn hình Cài đặt.
 class GeminiService {
-  GeminiService._();
-  static final GeminiService instance = GeminiService._();
+  @visibleForTesting
+  GeminiService();
+  static GeminiService instance = GeminiService();
 
   /// Model mặc định. Google hay ngừng model cũ, nên nếu bị 404 app tự thử
   /// các model dự phòng và nhớ model chạy được.
@@ -77,7 +79,7 @@ class GeminiService {
         continue;
       }
       if (r.statusCode != 200) {
-        throw GeminiException('Gemini báo lỗi ${r.statusCode}: $text');
+        throw GeminiException(_friendlyError(r.statusCode, text));
       }
       if (model != Settings.instance.geminiModel) {
         await Settings.instance.setGeminiModel(model); // nhớ model chạy được
@@ -89,6 +91,20 @@ class GeminiService {
     }
     throw GeminiException(
         '$lastError Không tìm được model Gemini nào dùng được. Vào Cài đặt nhập tên model mới (xem ở aistudio.google.com).');
+  }
+
+  static String _friendlyError(int code, String body) {
+    String msg = body;
+    try {
+      msg = (jsonDecode(body)['error']['message'] as String?) ?? body;
+    } catch (_) {}
+    if (code == 400 && msg.contains('API key')) {
+      return 'Gemini API key không đúng. Vào Cài đặt kiểm tra lại key.';
+    }
+    if (code == 403) return 'Key không có quyền dùng Gemini (403). Kiểm tra key trong AI Studio.';
+    if (code == 429) return 'Hết lượt miễn phí tạm thời (429). Đợi một lúc rồi thử lại.';
+    if (code >= 500) return 'Máy chủ Gemini đang bận ($code). Thử lại sau ít phút.';
+    return 'Gemini báo lỗi $code: $msg';
   }
 
   /// Một lượt hội thoại. Trả về câu trả lời và ghi chú sửa lỗi (nếu có).

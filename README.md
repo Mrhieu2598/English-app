@@ -1,5 +1,10 @@
 # Học tiếng Anh (Android)
 
+| | | |
+|---|---|---|
+| ![](screenshots/1-trang-chu.png) | ![](screenshots/2-chu-de.png) | ![](screenshots/3-the-tu.png) |
+| ![](screenshots/5-noi-voi-ai.png) | ![](screenshots/6-bai-test.png) | ![](screenshots/8-cai-dat.png) |
+
 App cá nhân để học tiếng Anh 1 tiếng mỗi tối:
 
 - **Nhắc giờ học**: 19:30 bắn thông báo, chưa bấm "Bắt đầu học" thì cứ 10 phút nhắc lại. Mặc định nhắc mãi cho tới khi xác nhận; có thể đặt giờ chốt trong Cài đặt.
@@ -62,6 +67,12 @@ Thêm ở repo > Settings > Secrets and variables > Actions. Giữ bản sao `re
 Key chỉ nhập trong app và lưu bằng `flutter_secure_storage` trên điện thoại. **Không bao giờ** dán key vào code rồi push lên GitHub. Nên đặt giới hạn chi tiêu cho key trong Google AI Studio.
 
 Ở gói miễn phí, Google được dùng nội dung gửi lên để cải thiện sản phẩm, nên đừng nói chuyện riêng tư trong app.
+
+## Test tự động
+
+- `flutter test`: 29 test (lịch nhắc, cơ sở dữ liệu, đi qua mọi màn hình, chữ phóng to 130%). Chạy mỗi lần build.
+- `integration_test/`: đi qua app trên máy ảo Android 14 thật, chạy trong workflow **Test** trên GitHub.
+- Chụp lại ảnh giao diện: `flutter test test/screenshots_test.dart --update-goldens` (ảnh nằm trong `screenshots/`).
 
 ## Cấu trúc code
 

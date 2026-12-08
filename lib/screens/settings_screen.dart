@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../services/gemini_service.dart';
 import '../services/reminder_service.dart';
 import '../services/settings.dart';
+import '../theme.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -15,7 +18,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final _gemini = TextEditingController();
   final _pixabay = TextEditingController();
   late final _model = TextEditingController(text: s.geminiModel);
-  int? _scheduled;
+  bool _showKeys = false;
 
   @override
   void initState() {
@@ -32,166 +35,195 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.dispose();
   }
 
-  Future<void> _apply() async {
-    final n = await ReminderService.instance.reschedule();
-    if (mounted) setState(() => _scheduled = n);
+  /// Lưu xong là cập nhật giao diện ngay; đặt lại lịch nhắc chạy nền.
+  Future<void> _change(Future<void> Function() save) async {
+    await save();
+    if (mounted) setState(() {});
+    unawaited(ReminderService.instance.reschedule());
   }
 
   String _fmt(int h, int m) =>
       '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}';
 
-  Future<TimeOfDay?> _pick(int h, int m) => showTimePicker(
-      context: context, initialTime: TimeOfDay(hour: h, minute: m));
+  Future<TimeOfDay?> _pick(int h, int m) =>
+      showTimePicker(context: context, initialTime: TimeOfDay(hour: h, minute: m));
+
+  Widget _timeChip(String text) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        decoration: BoxDecoration(
+          color: AppColors.violet.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(text,
+            style: const TextStyle(
+                fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.violet)),
+      );
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Cài đặt')),
       body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
         children: [
-          const _Header('Nhắc giờ học'),
-          SwitchListTile(
-            title: const Text('Bật nhắc giờ học'),
-            value: s.reminderEnabled,
-            onChanged: (v) async {
-              await s.setReminderEnabled(v);
-              await _apply();
-            },
-          ),
-          ListTile(
-            title: const Text('Giờ học'),
-            trailing: Text(_fmt(s.startHour, s.startMinute),
-                style: Theme.of(context).textTheme.titleMedium),
-            onTap: () async {
-              final t = await _pick(s.startHour, s.startMinute);
-              if (t == null) return;
-              await s.setStart(t.hour, t.minute);
-              await _apply();
-            },
-          ),
-          ListTile(
-            title: const Text('Nhắc lại sau mỗi'),
-            trailing: DropdownButton<int>(
-              value: s.intervalMinutes,
-              items: [5, 10, 15, 30]
-                  .map((v) => DropdownMenuItem(value: v, child: Text('$v phút')))
-                  .toList(),
-              onChanged: (v) async {
-                if (v == null) return;
-                await s.setIntervalMinutes(v);
-                await _apply();
-              },
+          const _Header('⏰ Nhắc giờ học'),
+          _Section(children: [
+            SwitchListTile(
+              key: const Key('set-enabled'),
+              secondary: const IconBubble(icon: Icons.notifications_rounded, color: AppColors.violet),
+              title: const Text('Bật nhắc giờ học'),
+              value: s.reminderEnabled,
+              onChanged: (v) => _change(() => s.setReminderEnabled(v)),
             ),
-          ),
-          SwitchListTile(
-            title: const Text('Nhắc mãi cho tới khi xác nhận'),
-            subtitle: const Text('Tắt đi để dừng nhắc ở giờ chốt'),
-            value: s.untilConfirmed,
-            onChanged: (v) async {
-              await s.setUntilConfirmed(v);
-              await _apply();
-            },
-          ),
-          if (!s.untilConfirmed)
             ListTile(
-              title: const Text('Giờ chốt (ngừng nhắc)'),
-              trailing: Text(_fmt(s.cutoffHour, s.cutoffMinute),
-                  style: Theme.of(context).textTheme.titleMedium),
+              leading: const IconBubble(icon: Icons.schedule_rounded, color: AppColors.blue),
+              title: const Text('Giờ học'),
+              trailing: _timeChip(_fmt(s.startHour, s.startMinute)),
               onTap: () async {
-                final t = await _pick(s.cutoffHour, s.cutoffMinute);
-                if (t == null) return;
-                await s.setCutoff(t.hour, t.minute);
-                await _apply();
+                final t = await _pick(s.startHour, s.startMinute);
+                if (t != null) _change(() => s.setStart(t.hour, t.minute));
               },
             ),
-          ListTile(
-            leading: const Icon(Icons.notifications_active_outlined),
-            title: const Text('Gửi thông báo thử ngay'),
-            subtitle: _scheduled == null
-                ? null
-                : Text('Đã đặt $_scheduled thông báo sắp tới'),
-            onTap: () async {
-              await ReminderService.instance.requestPermissions();
-              await ReminderService.instance.testNow();
-              await _apply();
-            },
-          ),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
-            child: Text(
-              'Máy Xiaomi, Oppo, Vivo, Samsung hay chặn thông báo để tiết kiệm pin. '
+            ListTile(
+              leading: const IconBubble(icon: Icons.repeat_rounded, color: AppColors.orange),
+              title: const Text('Nhắc lại sau mỗi'),
+              trailing: DropdownButton<int>(
+                value: s.intervalMinutes,
+                underline: const SizedBox(),
+                borderRadius: BorderRadius.circular(16),
+                items: [5, 10, 15, 30]
+                    .map((v) => DropdownMenuItem(value: v, child: Text('$v phút')))
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) _change(() => s.setIntervalMinutes(v));
+                },
+              ),
+            ),
+            SwitchListTile(
+              key: const Key('set-until'),
+              secondary: const IconBubble(icon: Icons.all_inclusive_rounded, color: AppColors.pink),
+              title: const Text('Nhắc mãi tới khi xác nhận'),
+              subtitle: const Text('Tắt đi để dừng nhắc ở giờ chốt'),
+              value: s.untilConfirmed,
+              onChanged: (v) => _change(() => s.setUntilConfirmed(v)),
+            ),
+            if (!s.untilConfirmed)
+              ListTile(
+                leading: const IconBubble(icon: Icons.bedtime_rounded, color: AppColors.teal),
+                title: const Text('Giờ chốt (ngừng nhắc)'),
+                trailing: _timeChip(_fmt(s.cutoffHour, s.cutoffMinute)),
+                onTap: () async {
+                  final t = await _pick(s.cutoffHour, s.cutoffMinute);
+                  if (t != null) _change(() => s.setCutoff(t.hour, t.minute));
+                },
+              ),
+            ValueListenableBuilder<int?>(
+              valueListenable: ReminderService.instance.scheduledCount,
+              builder: (context, n, child) => ListTile(
+                leading: const IconBubble(icon: Icons.campaign_rounded, color: AppColors.green),
+                title: const Text('Gửi thông báo thử ngay'),
+                subtitle: n == null ? null : Text('Đang có $n thông báo được hẹn trước'),
+                onTap: () async {
+                  await ReminderService.instance.requestPermissions();
+                  await ReminderService.instance.testNow();
+                  unawaited(ReminderService.instance.reschedule());
+                },
+              ),
+            ),
+          ]),
+          Container(
+            margin: const EdgeInsets.only(top: 10),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.yellow.withValues(alpha: 0.2),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: const Text(
+              '🔋 Máy Xiaomi, Oppo, Vivo, Samsung hay chặn thông báo để tiết kiệm pin. '
               'Vào Cài đặt máy > Ứng dụng > Học tiếng Anh > Pin: chọn "Không hạn chế", '
               'và bật "Tự khởi động" nếu có.',
             ),
           ),
-          const _Header('Học từ vựng'),
-          ListTile(
-            title: const Text('Số từ mới mỗi ngày'),
-            trailing: DropdownButton<int>(
-              value: s.newWordsPerDay,
-              items: [5, 10, 15, 20]
-                  .map((v) => DropdownMenuItem(value: v, child: Text('$v từ')))
-                  .toList(),
-              onChanged: (v) async {
-                if (v == null) return;
-                await s.setNewWordsPerDay(v);
-                setState(() {});
-              },
-            ),
-          ),
-          const _Header('API key (lưu an toàn trên máy, không nằm trong code)'),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: TextField(
-              controller: _gemini,
-              obscureText: true,
-              decoration: const InputDecoration(
-                labelText: 'Gemini API key (bắt buộc cho Nói và chấm Writing)',
-                helperText: 'Lấy miễn phí tại aistudio.google.com/apikey',
-                border: OutlineInputBorder(),
+          const _Header('📘 Học từ vựng'),
+          _Section(children: [
+            ListTile(
+              leading: const IconBubble(icon: Icons.auto_awesome_rounded, color: AppColors.blue),
+              title: const Text('Số từ mới mỗi ngày'),
+              trailing: DropdownButton<int>(
+                value: s.newWordsPerDay,
+                underline: const SizedBox(),
+                borderRadius: BorderRadius.circular(16),
+                items: [5, 10, 15, 20]
+                    .map((v) => DropdownMenuItem(value: v, child: Text('$v từ')))
+                    .toList(),
+                onChanged: (v) async {
+                  if (v == null) return;
+                  await s.setNewWordsPerDay(v);
+                  setState(() {});
+                },
               ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: TextField(
-              controller: _model,
-              decoration: const InputDecoration(
-                labelText: 'Model Gemini',
-                helperText: 'Để trống = mặc định. App tự đổi model nếu model cũ bị ngừng.',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: TextField(
-              controller: _pixabay,
-              obscureText: true,
-              decoration: const InputDecoration(
-                labelText: 'Pixabay API key (không bắt buộc, để có ảnh minh hoạ)',
-                helperText: 'Không có key thì app dùng emoji',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ),
-          Padding(
+          ]),
+          const _Header('🔑 API key (lưu an toàn trên máy)'),
+          _Section(
             padding: const EdgeInsets.all(16),
-            child: FilledButton(
-              onPressed: () async {
-                await s.setGeminiKey(_gemini.text);
-                await s.setPixabayKey(_pixabay.text);
-                await s.setGeminiModel(_model.text.trim().isEmpty
-                    ? GeminiService.defaultModel
-                    : _model.text);
-                _model.text = s.geminiModel;
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context)
-                      .showSnackBar(const SnackBar(content: Text('Đã lưu key')));
-                }
-              },
-              child: const Text('Lưu key'),
-            ),
+            children: [
+              TextField(
+                key: const Key('set-gemini'),
+                controller: _gemini,
+                obscureText: !_showKeys,
+                decoration: InputDecoration(
+                  labelText: 'Gemini API key',
+                  helperText: 'Bắt buộc cho Nói và chấm Writing. Lấy free ở aistudio.google.com/apikey',
+                  helperMaxLines: 2,
+                  fillColor: AppColors.background,
+                  suffixIcon: IconButton(
+                    icon: Icon(_showKeys ? Icons.visibility_off : Icons.visibility),
+                    onPressed: () => setState(() => _showKeys = !_showKeys),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: _model,
+                decoration: const InputDecoration(
+                  labelText: 'Model Gemini',
+                  helperText: 'Để trống = mặc định. App tự đổi model nếu model cũ bị ngừng.',
+                  helperMaxLines: 2,
+                  fillColor: AppColors.background,
+                ),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: _pixabay,
+                obscureText: !_showKeys,
+                decoration: const InputDecoration(
+                  labelText: 'Pixabay API key (không bắt buộc)',
+                  helperText: 'Để có ảnh minh hoạ thật. Không có thì app dùng emoji.',
+                  helperMaxLines: 2,
+                  fillColor: AppColors.background,
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                key: const Key('set-save'),
+                icon: const Icon(Icons.save_rounded),
+                onPressed: () async {
+                  await s.setGeminiKey(_gemini.text);
+                  await s.setPixabayKey(_pixabay.text);
+                  await s.setGeminiModel(_model.text.trim().isEmpty
+                      ? GeminiService.defaultModel
+                      : _model.text);
+                  _model.text = s.geminiModel;
+                  if (context.mounted) {
+                    FocusScope.of(context).unfocus();
+                    ScaffoldMessenger.of(context)
+                        .showSnackBar(const SnackBar(content: Text('Đã lưu ✅')));
+                  }
+                },
+                label: const Text('Lưu'),
+              ),
+            ],
           ),
         ],
       ),
@@ -204,10 +236,23 @@ class _Header extends StatelessWidget {
   const _Header(this.text);
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-        child: Text(text,
-            style: TextStyle(
-                color: Theme.of(context).colorScheme.primary,
-                fontWeight: FontWeight.w600)),
+        padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
+        child: Text(text, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+      );
+}
+
+class _Section extends StatelessWidget {
+  final List<Widget> children;
+  final EdgeInsets padding;
+  const _Section({required this.children, this.padding = const EdgeInsets.symmetric(vertical: 6)});
+  @override
+  Widget build(BuildContext context) => Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: padding,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+        ),
       );
 }

@@ -5,12 +5,13 @@ import '../services/db.dart';
 import '../services/gemini_service.dart';
 import '../services/media_service.dart';
 import '../services/speech_service.dart';
+import '../theme.dart';
+import 'scenarios_screen.dart';
 
 /// Hội thoại: nói (hoặc gõ) -> Gemini trả lời -> app đọc to câu trả lời.
 class ChatScreen extends StatefulWidget {
-  final String title;
-  final String scenario;
-  const ChatScreen({super.key, required this.title, required this.scenario});
+  final Scenario scenario;
+  const ChatScreen({super.key, required this.scenario});
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -23,6 +24,7 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _thinking = false;
   bool _listening = false;
   bool _showCorrections = true;
+  String? _error;
   List<String> _learned = [];
   static final _opener = ChatMessage('user', 'Hi! Please start the conversation.');
 
@@ -43,39 +45,38 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _start() async {
     _learned = (await AppDb.instance.learnedWords()).map((w) => w.word).toList();
-    // AI mở lời trước.
-    await _ask(_opener, hidden: true);
+    await _ask(null); // AI mở lời trước
   }
 
-  Future<void> _ask(ChatMessage userMsg, {bool hidden = false}) async {
+  /// Gửi [userMsg] (null = để AI mở lời) và nhận câu trả lời.
+  Future<void> _ask(ChatMessage? userMsg) async {
     setState(() {
-      if (!hidden) _messages.add(userMsg);
+      if (userMsg != null) _messages.add(userMsg);
       _thinking = true;
+      _error = null;
     });
     _scrollDown();
     try {
       // Gemini cần lượt đầu tiên là của người dùng -> luôn mở đầu bằng câu chào.
-      final history = [_opener, ..._messages];
       final reply = await GeminiService.instance.chat(
-        scenario: widget.scenario,
-        history: history,
+        scenario: widget.scenario.prompt,
+        history: [_opener, ..._messages],
         learnedWords: _learned,
       );
+      if (!mounted) return;
       // Ghi chú sửa lỗi thuộc về câu của người học -> gắn vào tin nhắn đó.
-      if (!hidden && reply.correction != null) {
+      if (userMsg != null) {
         final i = _messages.length - 1;
-        _messages[i] = ChatMessage('user', _messages[i].text, reply.correction);
+        _messages[i] = ChatMessage('user', userMsg.text, reply.correction);
+        AppDb.instance.saveChat(widget.scenario.name, _messages[i]);
       }
       final aiMsg = ChatMessage('ai', reply.text);
       setState(() => _messages.add(aiMsg));
-      if (!hidden) await AppDb.instance.saveChat(widget.title, _messages[_messages.length - 2]);
-      await AppDb.instance.saveChat(widget.title, aiMsg);
+      AppDb.instance.saveChat(widget.scenario.name, aiMsg);
       _scrollDown();
-      await MediaService.instance.speak(reply.text);
+      MediaService.instance.speak(reply.text); // không chờ đọc xong
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
-      }
+      if (mounted) setState(() => _error = '$e');
     } finally {
       if (mounted) setState(() => _thinking = false);
     }
@@ -95,6 +96,16 @@ class _ChatScreenState extends State<ChatScreen> {
     if (text.isEmpty || _thinking) return;
     _input.clear();
     _ask(ChatMessage('user', text));
+  }
+
+  void _retry() {
+    // Gửi lại câu cuối cùng của người học (hoặc để AI mở lời lại).
+    if (_messages.isNotEmpty && _messages.last.role == 'user') {
+      final last = _messages.removeLast();
+      _ask(last);
+    } else {
+      _ask(null);
+    }
   }
 
   Future<void> _mic() async {
@@ -121,14 +132,25 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final sc = widget.scenario;
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.title),
+        titleSpacing: 0,
+        title: Row(
+          children: [
+            IconBubble(emoji: sc.emoji, color: sc.color, size: 40),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(sc.name,
+                  overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18)),
+            ),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: 'Ẩn/hiện ghi chú sửa lỗi',
-            icon: Icon(_showCorrections ? Icons.spellcheck : Icons.visibility_off),
+            color: _showCorrections ? AppColors.orange : Colors.black38,
+            icon: const Icon(Icons.spellcheck_rounded),
             onPressed: () => setState(() => _showCorrections = !_showCorrections),
           ),
         ],
@@ -138,75 +160,69 @@ class _ChatScreenState extends State<ChatScreen> {
           Expanded(
             child: ListView.builder(
               controller: _scroll,
-              padding: const EdgeInsets.all(12),
-              itemCount: _messages.length,
+              padding: const EdgeInsets.all(14),
+              itemCount: _messages.length + (_thinking || _error != null ? 1 : 0),
               itemBuilder: (_, i) {
-                final m = _messages[i];
-                final mine = m.role == 'user';
-                return Align(
-                  alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(vertical: 4),
-                    padding: const EdgeInsets.all(12),
-                    constraints: BoxConstraints(
-                        maxWidth: MediaQuery.of(context).size.width * 0.8),
-                    decoration: BoxDecoration(
-                      color: mine ? scheme.primaryContainer : scheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(child: Text(m.text, style: const TextStyle(fontSize: 16))),
-                            if (!mine)
-                              IconButton(
-                                visualDensity: VisualDensity.compact,
-                                icon: const Icon(Icons.volume_up, size: 20),
-                                onPressed: () => MediaService.instance.speak(m.text),
-                              ),
-                          ],
-                        ),
-                        if (mine && _showCorrections && m.correction != null)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Text('✏️ ${m.correction}',
-                                style: TextStyle(color: scheme.error, fontSize: 13)),
-                          ),
-                      ],
-                    ),
-                  ),
+                if (i == _messages.length) {
+                  return _error != null
+                      ? _ErrorBubble(error: _error!, onRetry: _retry)
+                      : const _TypingBubble();
+                }
+                return _Bubble(
+                  message: _messages[i],
+                  color: sc.color,
+                  showCorrection: _showCorrections,
                 );
               },
             ),
           ),
-          if (_thinking) const LinearProgressIndicator(),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(8),
-              child: Row(
-                children: [
-                  IconButton.filled(
-                    iconSize: 28,
-                    icon: Icon(_listening ? Icons.stop : Icons.mic),
-                    onPressed: _thinking ? null : _mic,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: _input,
-                      minLines: 1,
-                      maxLines: 4,
-                      decoration: const InputDecoration(
-                        hintText: 'Bấm micro để nói, hoặc gõ ở đây',
-                        border: OutlineInputBorder(),
+          Container(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              boxShadow: [BoxShadow(color: Color(0x14000000), blurRadius: 12)],
+            ),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+                child: Row(
+                  children: [
+                    IconButton.filled(
+                      key: const Key('chat-mic'),
+                      style: IconButton.styleFrom(
+                        backgroundColor: _listening ? AppColors.red : AppColors.orange,
+                        padding: const EdgeInsets.all(14),
+                      ),
+                      iconSize: 26,
+                      icon: Icon(_listening ? Icons.stop_rounded : Icons.mic_rounded),
+                      onPressed: _mic,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        key: const Key('chat-input'),
+                        controller: _input,
+                        minLines: 1,
+                        maxLines: 4,
+                        textInputAction: TextInputAction.send,
+                        onSubmitted: (_) => _send(),
+                        decoration: InputDecoration(
+                          hintText: _listening ? 'Đang nghe...' : 'Bấm micro để nói, hoặc gõ',
+                          fillColor: AppColors.background,
+                          contentPadding:
+                              const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        ),
                       ),
                     ),
-                  ),
-                  IconButton(icon: const Icon(Icons.send), onPressed: _send),
-                ],
+                    const SizedBox(width: 4),
+                    IconButton(
+                      key: const Key('chat-send'),
+                      color: AppColors.violet,
+                      icon: const Icon(Icons.send_rounded),
+                      onPressed: _thinking ? null : _send,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -214,4 +230,126 @@ class _ChatScreenState extends State<ChatScreen> {
       ),
     );
   }
+}
+
+class _Bubble extends StatelessWidget {
+  final ChatMessage message;
+  final Color color;
+  final bool showCorrection;
+  const _Bubble({required this.message, required this.color, required this.showCorrection});
+
+  @override
+  Widget build(BuildContext context) {
+    final mine = message.role == 'user';
+    final maxW = MediaQuery.of(context).size.width * 0.8;
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: Column(
+        crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        children: [
+          Container(
+            margin: const EdgeInsets.only(top: 6),
+            padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+            constraints: BoxConstraints(maxWidth: maxW),
+            decoration: BoxDecoration(
+              gradient: mine ? AppColors.heroGradient : null,
+              color: mine ? null : Colors.white,
+              borderRadius: BorderRadius.only(
+                topLeft: const Radius.circular(20),
+                topRight: const Radius.circular(20),
+                bottomLeft: Radius.circular(mine ? 20 : 6),
+                bottomRight: Radius.circular(mine ? 6 : 20),
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: Text(message.text,
+                        style: TextStyle(
+                            fontSize: 16, color: mine ? Colors.white : AppColors.ink)),
+                  ),
+                ),
+                if (!mine)
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    color: color,
+                    icon: const Icon(Icons.volume_up_rounded, size: 20),
+                    onPressed: () => MediaService.instance.speak(message.text),
+                  ),
+              ],
+            ),
+          ),
+          if (mine && showCorrection && message.correction != null)
+            Container(
+              margin: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.all(10),
+              constraints: BoxConstraints(maxWidth: maxW),
+              decoration: BoxDecoration(
+                color: AppColors.yellow.withValues(alpha: 0.25),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text('✏️ ${message.correction}', style: const TextStyle(fontSize: 14)),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TypingBubble extends StatelessWidget {
+  const _TypingBubble();
+  @override
+  Widget build(BuildContext context) => Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          margin: const EdgeInsets.only(top: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                  width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+              SizedBox(width: 10),
+              Text('AI đang trả lời…', style: TextStyle(color: Colors.black54)),
+            ],
+          ),
+        ),
+      );
+}
+
+class _ErrorBubble extends StatelessWidget {
+  final String error;
+  final VoidCallback onRetry;
+  const _ErrorBubble({required this.error, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(top: 8),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppColors.red.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.red),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(error, maxLines: 6, overflow: TextOverflow.ellipsis),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: AppColors.red),
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Thử lại'),
+            ),
+          ],
+        ),
+      );
 }
