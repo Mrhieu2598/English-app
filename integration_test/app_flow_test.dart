@@ -75,11 +75,11 @@ void main() {
     }
     await tap(tester, find.text('Test'));
     await tap(tester, find.byKey(const Key('test-listening')));
-    expect(find.text('1/10'), findsOneWidget);
+    expect(find.text('🎧 Listening'), findsOneWidget); // số câu = số từ đã học (tối đa 10)
     await tester.pageBack();
     await settle(tester);
     await tap(tester, find.byKey(const Key('test-writing')));
-    expect(find.text('1/9'), findsOneWidget);
+    expect(find.text('✍️ Writing'), findsOneWidget);
     await tester.pageBack();
     await settle(tester);
 
