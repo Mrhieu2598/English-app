@@ -17,7 +17,15 @@ class GeminiService {
   GeminiService._();
   static final GeminiService instance = GeminiService._();
 
-  static const model = 'gemini-2.5-flash';
+  /// Model mặc định. Google hay ngừng model cũ, nên nếu bị 404 app tự thử
+  /// các model dự phòng và nhớ model chạy được.
+  static const defaultModel = 'gemini-3.5-flash-lite';
+  static const fallbackModels = [
+    'gemini-3.5-flash-lite',
+    'gemini-3.5-flash',
+    'gemini-3.1-flash-lite',
+    'gemini-3-flash-preview',
+  ];
 
   Future<Map<String, dynamic>> _generateJson({
     required String system,
@@ -29,33 +37,58 @@ class GeminiService {
     if (key == null || key.isEmpty) {
       throw GeminiException('Chưa có Gemini API key. Vào Cài đặt để nhập key.');
     }
-    final r = await http
-        .post(
-          Uri.parse(
-              'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent'),
-          headers: {'Content-Type': 'application/json', 'x-goog-api-key': key},
-          body: jsonEncode({
-            'systemInstruction': {
-              'parts': [
-                {'text': system}
-              ]
-            },
-            'contents': contents,
-            'generationConfig': {
-              'temperature': temperature,
-              'responseMimeType': 'application/json',
-              'responseSchema': schema,
-            },
-          }),
-        )
-        .timeout(const Duration(seconds: 40));
-    if (r.statusCode != 200) {
-      throw GeminiException('Gemini báo lỗi ${r.statusCode}: ${r.body}');
+    final body = jsonEncode({
+      'systemInstruction': {
+        'parts': [
+          {'text': system}
+        ]
+      },
+      'contents': contents,
+      'generationConfig': {
+        'temperature': temperature,
+        'responseMimeType': 'application/json',
+        'responseSchema': schema,
+      },
+    });
+
+    // Thứ tự thử: model trong Cài đặt, rồi các model dự phòng.
+    final tried = <String>{};
+    final queue = <String>[Settings.instance.geminiModel, ...fallbackModels];
+    String? lastError;
+    while (queue.isNotEmpty) {
+      final model = queue.removeAt(0).trim();
+      if (model.isEmpty || !tried.add(model)) continue;
+      final r = await http
+          .post(
+            Uri.parse(
+                'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent'),
+            headers: {'Content-Type': 'application/json', 'x-goog-api-key': key},
+            body: body,
+          )
+          .timeout(const Duration(seconds: 40));
+      final text = utf8.decode(r.bodyBytes);
+      if (r.statusCode == 404) {
+        // Google thường gợi ý model thay thế: "...use models/xxx ..."
+        final hint = RegExp(r'models/([a-z0-9.\-]+)').allMatches(text)
+            .map((m) => m.group(1)!)
+            .where((m) => m != model);
+        queue.insertAll(0, hint);
+        lastError = 'Model $model không còn dùng được.';
+        continue;
+      }
+      if (r.statusCode != 200) {
+        throw GeminiException('Gemini báo lỗi ${r.statusCode}: $text');
+      }
+      if (model != Settings.instance.geminiModel) {
+        await Settings.instance.setGeminiModel(model); // nhớ model chạy được
+      }
+      final data = jsonDecode(text) as Map<String, dynamic>;
+      final out = data['candidates']?[0]?['content']?['parts']?[0]?['text'] as String?;
+      if (out == null) throw GeminiException('Gemini không trả lời. Thử lại nhé.');
+      return jsonDecode(out) as Map<String, dynamic>;
     }
-    final data = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
-    final text = data['candidates']?[0]?['content']?['parts']?[0]?['text'] as String?;
-    if (text == null) throw GeminiException('Gemini không trả lời. Thử lại nhé.');
-    return jsonDecode(text) as Map<String, dynamic>;
+    throw GeminiException(
+        '$lastError Không tìm được model Gemini nào dùng được. Vào Cài đặt nhập tên model mới (xem ở aistudio.google.com).');
   }
 
   /// Một lượt hội thoại. Trả về câu trả lời và ghi chú sửa lỗi (nếu có).

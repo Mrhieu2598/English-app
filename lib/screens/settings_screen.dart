@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../services/gemini_service.dart';
 import '../services/reminder_service.dart';
 import '../services/settings.dart';
 
@@ -13,6 +14,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final s = Settings.instance;
   final _gemini = TextEditingController();
   final _pixabay = TextEditingController();
+  late final _model = TextEditingController(text: s.geminiModel);
   int? _scheduled;
 
   @override
@@ -26,6 +28,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void dispose() {
     _gemini.dispose();
     _pixabay.dispose();
+    _model.dispose();
     super.dispose();
   }
 
@@ -152,6 +155,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: TextField(
+              controller: _model,
+              decoration: const InputDecoration(
+                labelText: 'Model Gemini',
+                helperText: 'Để trống = mặc định. App tự đổi model nếu model cũ bị ngừng.',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: TextField(
               controller: _pixabay,
               obscureText: true,
               decoration: const InputDecoration(
@@ -167,6 +181,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onPressed: () async {
                 await s.setGeminiKey(_gemini.text);
                 await s.setPixabayKey(_pixabay.text);
+                await s.setGeminiModel(_model.text.trim().isEmpty
+                    ? GeminiService.defaultModel
+                    : _model.text);
+                _model.text = s.geminiModel;
                 if (context.mounted) {
                   ScaffoldMessenger.of(context)
                       .showSnackBar(const SnackBar(content: Text('Đã lưu key')));

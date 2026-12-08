@@ -1,6 +1,8 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'gemini_service.dart';
+
 /// Cài đặt của app. API key lưu trong bộ nhớ an toàn, không nằm trong code.
 class Settings {
   Settings._();
@@ -35,6 +37,10 @@ class Settings {
   Future<void> setReminderEnabled(bool v) => _p.setBool('reminderEnabled', v);
   Future<void> setIntervalMinutes(int v) => _p.setInt('intervalMinutes', v);
   Future<void> setNewWordsPerDay(int v) => _p.setInt('newWordsPerDay', v);
+
+  String get geminiModel =>
+      _p.getString('geminiModel') ?? GeminiService.defaultModel;
+  Future<void> setGeminiModel(String v) => _p.setString('geminiModel', v.trim());
 
   Future<String?> geminiKey() => _secure.read(key: 'geminiKey');
   Future<void> setGeminiKey(String v) => _secure.write(key: 'geminiKey', value: v.trim());
