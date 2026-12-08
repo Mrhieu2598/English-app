@@ -5,6 +5,9 @@ import '../services/settings.dart';
 import '../theme.dart';
 import 'confirm_screen.dart';
 import 'learn_screen.dart';
+import 'level_screen.dart';
+import 'roadmap_screen.dart';
+import '../services/level.dart';
 
 class HomeScreen extends StatefulWidget {
   final void Function(int tab) onGoTab;
@@ -24,7 +27,18 @@ class HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    Settings.instance.levelVersion.addListener(_onLevel);
     refresh();
+  }
+
+  void _onLevel() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    Settings.instance.levelVersion.removeListener(_onLevel);
+    super.dispose();
   }
 
   Future<void> refresh() async {
@@ -94,6 +108,34 @@ class HomeScreenState extends State<HomeScreen> {
     if (h < 11) return 'Chào buổi sáng ☀️';
     if (h < 18) return 'Chào buổi chiều 🌤️';
     return 'Chào buổi tối 🌙';
+  }
+
+  Widget _roadmapCard() {
+    final s = Settings.instance;
+    if (!s.levelChosen) {
+      return _WideTile(
+        key: const Key('home-level'),
+        color: AppColors.pink,
+        icon: Icons.flag_rounded,
+        title: 'Chọn trình độ và mục tiêu TOEIC',
+        subtitle: 'Để app tạo lộ trình và bài học vừa sức bạn',
+        onTap: () => _open(const LevelScreen()),
+      );
+    }
+    final level = Level.current;
+    final stages = level.stages;
+    final cur = s.stageIndex.clamp(0, stages.length - 1);
+    final st = stages[cur];
+    return _WideTile(
+      key: const Key('home-roadmap'),
+      color: AppColors.violet,
+      icon: Icons.route_rounded,
+      title: 'TOEIC ${level.start} → ${level.target}',
+      subtitle:
+          'Chặng ${cur + 1}/${stages.length}: ${st.name} (${st.cefr}) · ${st.from} → ${st.to}',
+      progress: (cur + 0.0) / stages.length,
+      onTap: () => _open(const RoadmapScreen()),
+    );
   }
 
   @override
@@ -188,6 +230,8 @@ class HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
               ),
+              const SizedBox(height: 14),
+              _roadmapCard(),
               const SizedBox(height: 24),
               const Text(
                 'Hôm nay học gì?',
@@ -247,7 +291,7 @@ class HomeScreenState extends State<HomeScreen> {
                         color: AppColors.pink,
                         icon: Icons.quiz_rounded,
                         title: 'Làm test',
-                        subtitle: 'Listening · Writing',
+                        subtitle: 'Nghe · Đọc · Viết',
                         onTap: () => widget.onGoTab(3),
                       ),
                     ),
@@ -261,13 +305,14 @@ class HomeScreenState extends State<HomeScreen> {
                   color: AppColors.yellow.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(18),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
-                    Text('💡', style: TextStyle(fontSize: 24)),
-                    SizedBox(width: 12),
+                    const Text('💡', style: TextStyle(fontSize: 24)),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'Gợi ý 1 tiếng: 20 phút từ vựng, 20 phút nói với AI, 20 phút làm test.',
+                        'Buổi 1 tiếng hôm nay: ${Level.current.dailyPlan.map((p) => '${p.$1} ${p.$2}\'').join(', ')}.',
+                        key: const Key('home-plan'),
                       ),
                     ),
                   ],
@@ -331,4 +376,63 @@ class _ActionTile extends StatelessWidget {
       ),
     );
   }
+}
+
+class _WideTile extends StatelessWidget {
+  final Color color;
+  final IconData icon;
+  final String title, subtitle;
+  final double? progress;
+  final VoidCallback onTap;
+  const _WideTile({
+    super.key,
+    required this.color,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.progress,
+  });
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.white,
+    borderRadius: BorderRadius.circular(22),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(22),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            IconBubble(icon: icon, color: color),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    style: TextStyle(color: color, fontWeight: FontWeight.w600),
+                  ),
+                  if (progress != null) ...[
+                    const SizedBox(height: 8),
+                    RoundProgress(value: progress!, color: color),
+                  ],
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: color),
+          ],
+        ),
+      ),
+    ),
+  );
 }

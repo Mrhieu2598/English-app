@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models.dart';
 import '../services/db.dart';
 import '../services/gemini_service.dart';
+import '../services/level.dart';
 import '../services/live_service.dart';
 import '../services/media_service.dart';
 import '../services/settings.dart';
@@ -45,10 +46,12 @@ class _LiveChatScreenState extends State<LiveChatScreen> {
   }
 
   Future<String> _prompt() async {
-    final learned = (await AppDb.instance.learnedWords()).map((w) => w.word).take(40);
+    final learned = (await AppDb.instance.learnedWords())
+        .map((w) => w.word)
+        .take(40);
     return '''
-You are a friendly English speaking partner for a Vietnamese learner at A2 level
-(TOEIC 300-400). Role-play this situation: ${widget.scenario.prompt}
+You are a friendly English speaking partner for ${Level.current.aiDescription}.
+Role-play this situation: ${widget.scenario.prompt}
 Speak slowly and clearly, in short simple sentences (max 2 sentences per turn),
 then ask one question to keep the conversation going. Start by greeting the learner.
 When natural, reuse some words the learner studied: ${learned.join(', ')}.
@@ -61,7 +64,8 @@ Always speak English (never Vietnamese).''';
   Future<void> _start() async {
     await _sub?.cancel();
     await _session?.dispose();
-    final s = LiveSession.create()..allowInterrupt = Settings.instance.liveAllowInterrupt;
+    final s = LiveSession.create()
+      ..allowInterrupt = Settings.instance.liveAllowInterrupt;
     _session = s;
     s.state.addListener(() {
       if (mounted) setState(() => _state = s.state.value);
@@ -83,8 +87,11 @@ Always speak English (never Vietnamese).''';
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) {
-        _scroll.animateTo(_scroll.position.maxScrollExtent,
-            duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
+        _scroll.animateTo(
+          _scroll.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+        );
       }
     });
   }
@@ -111,7 +118,8 @@ Always speak English (never Vietnamese).''';
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$e')));
       }
     } finally {
       if (mounted) setState(() => _reviewing = false);
@@ -121,7 +129,8 @@ Always speak English (never Vietnamese).''';
   @override
   Widget build(BuildContext context) {
     final sc = widget.scenario;
-    final active = _state == LiveState.listening ||
+    final active =
+        _state == LiveState.listening ||
         _state == LiveState.aiSpeaking ||
         _state == LiveState.connecting;
     return Scaffold(
@@ -132,8 +141,11 @@ Always speak English (never Vietnamese).''';
             IconBubble(emoji: sc.emoji, color: sc.color, size: 40),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(sc.name,
-                  overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18)),
+              child: Text(
+                sc.name,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 18),
+              ),
             ),
           ],
         ),
@@ -145,8 +157,13 @@ Always speak English (never Vietnamese).''';
               color: AppColors.red.withValues(alpha: active ? 1 : 0.3),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Text('LIVE',
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+            child: const Text(
+              'LIVE',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
           ),
         ],
       ),
@@ -160,7 +177,10 @@ Always speak English (never Vietnamese).''';
                       child: Text(
                         'Cứ nói tự nhiên như gọi điện. Lời của bạn và của AI sẽ hiện ở đây.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: Colors.black.withValues(alpha: 0.5), fontSize: 15),
+                        style: TextStyle(
+                          color: Colors.black.withValues(alpha: 0.5),
+                          fontSize: 15,
+                        ),
                       ),
                     ),
                   )
@@ -215,13 +235,26 @@ class _ControlPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (Color color, IconData icon, String label) = switch (state) {
-      LiveState.connecting => (AppColors.blue, Icons.sync_rounded, 'Đang kết nối…'),
-      LiveState.listening => (AppColors.orange, Icons.mic_rounded, 'Mời bạn nói…'),
-      LiveState.aiSpeaking => (AppColors.violet, Icons.graphic_eq_rounded, 'AI đang nói…'),
+      LiveState.connecting => (
+        AppColors.blue,
+        Icons.sync_rounded,
+        'Đang kết nối…',
+      ),
+      LiveState.listening => (
+        AppColors.orange,
+        Icons.mic_rounded,
+        'Mời bạn nói…',
+      ),
+      LiveState.aiSpeaking => (
+        AppColors.violet,
+        Icons.graphic_eq_rounded,
+        'AI đang nói…',
+      ),
       LiveState.error => (AppColors.red, Icons.error_outline_rounded, 'Có lỗi'),
       _ => (Colors.black38, Icons.mic_off_rounded, 'Đã kết thúc'),
     };
-    final running = state == LiveState.listening ||
+    final running =
+        state == LiveState.listening ||
         state == LiveState.aiSpeaking ||
         state == LiveState.connecting;
     return Material(
@@ -238,14 +271,24 @@ class _ControlPanel extends StatelessWidget {
             children: [
               _PulseOrb(color: color, icon: icon, pulsing: running),
               const SizedBox(height: 10),
-              Text(label,
-                  key: const Key('live-status'),
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: color)),
+              Text(
+                label,
+                key: const Key('live-status'),
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: color,
+                ),
+              ),
               if (state == LiveState.error && error != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
-                  child: Text(error!, textAlign: TextAlign.center, maxLines: 4,
-                      overflow: TextOverflow.ellipsis),
+                  child: Text(
+                    error!,
+                    textAlign: TextAlign.center,
+                    maxLines: 4,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               const SizedBox(height: 12),
               if (reviewing)
@@ -258,7 +301,9 @@ class _ControlPanel extends StatelessWidget {
                   width: double.infinity,
                   child: FilledButton.icon(
                     key: const Key('live-end'),
-                    style: FilledButton.styleFrom(backgroundColor: AppColors.red),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.red,
+                    ),
                     onPressed: onEnd,
                     icon: const Icon(Icons.call_end_rounded),
                     label: const Text('Kết thúc và xem nhận xét'),
@@ -277,7 +322,9 @@ class _ControlPanel extends StatelessWidget {
               SwitchListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Cho phép nói chen ngang (nên dùng tai nghe)'),
+                title: const Text(
+                  'Cho phép nói chen ngang (nên dùng tai nghe)',
+                ),
                 value: allowInterrupt,
                 onChanged: onInterruptChanged,
               ),
@@ -293,15 +340,22 @@ class _PulseOrb extends StatefulWidget {
   final Color color;
   final IconData icon;
   final bool pulsing;
-  const _PulseOrb({required this.color, required this.icon, required this.pulsing});
+  const _PulseOrb({
+    required this.color,
+    required this.icon,
+    required this.pulsing,
+  });
 
   @override
   State<_PulseOrb> createState() => _PulseOrbState();
 }
 
-class _PulseOrbState extends State<_PulseOrb> with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 1200));
+class _PulseOrbState extends State<_PulseOrb>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1200),
+  );
 
   @override
   void initState() {
@@ -324,23 +378,23 @@ class _PulseOrbState extends State<_PulseOrb> with SingleTickerProviderStateMixi
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-        animation: _c,
-        builder: (context, child) => Container(
-          width: 92,
-          height: 92,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: widget.color.withValues(alpha: 0.12 + 0.12 * _c.value),
-          ),
-          child: Container(
-            width: 64 + 6 * _c.value,
-            height: 64 + 6 * _c.value,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: widget.color),
-            child: Icon(widget.icon, color: Colors.white, size: 32),
-          ),
-        ),
-      );
+    animation: _c,
+    builder: (context, child) => Container(
+      width: 92,
+      height: 92,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: widget.color.withValues(alpha: 0.12 + 0.12 * _c.value),
+      ),
+      child: Container(
+        width: 64 + 6 * _c.value,
+        height: 64 + 6 * _c.value,
+        decoration: BoxDecoration(shape: BoxShape.circle, color: widget.color),
+        child: Icon(widget.icon, color: Colors.white, size: 32),
+      ),
+    ),
+  );
 }
 
 class _ReviewSheet extends StatelessWidget {
@@ -349,7 +403,8 @@ class _ReviewSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final items = (review['items'] as List<dynamic>? ?? []).cast<Map<String, dynamic>>();
+    final items = (review['items'] as List<dynamic>? ?? [])
+        .cast<Map<String, dynamic>>();
     return DraggableScrollableSheet(
       expand: false,
       initialChildSize: 0.7,
@@ -358,13 +413,21 @@ class _ReviewSheet extends StatelessWidget {
         controller: scroll,
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
         children: [
-          const Text('📝 Nhận xét buổi nói',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+          const Text(
+            '📝 Nhận xét buổi nói',
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+          ),
           const SizedBox(height: 8),
-          Text('${review['summary'] ?? ''}', style: const TextStyle(fontSize: 16)),
+          Text(
+            '${review['summary'] ?? ''}',
+            style: const TextStyle(fontSize: 16),
+          ),
           const SizedBox(height: 12),
           if (items.isEmpty)
-            const ResultBanner(ok: true, text: 'Không có lỗi đáng kể. Giỏi lắm!'),
+            const ResultBanner(
+              ok: true,
+              text: 'Không có lỗi đáng kể. Giỏi lắm!',
+            ),
           for (final it in items)
             Card(
               color: AppColors.background,
@@ -373,26 +436,38 @@ class _ReviewSheet extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('❌ ${it['said']}',
-                        style: const TextStyle(color: AppColors.red, fontSize: 15)),
+                    Text(
+                      '❌ ${it['said']}',
+                      style: const TextStyle(
+                        color: AppColors.red,
+                        fontSize: 15,
+                      ),
+                    ),
                     const SizedBox(height: 4),
                     Row(
                       children: [
                         Expanded(
-                          child: Text('✅ ${it['better']}',
-                              style: const TextStyle(
-                                  color: AppColors.green,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700)),
+                          child: Text(
+                            '✅ ${it['better']}',
+                            style: const TextStyle(
+                              color: AppColors.green,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
                         IconButton(
                           color: AppColors.violet,
                           icon: const Icon(Icons.volume_up_rounded),
-                          onPressed: () => MediaService.instance.speak('${it['better']}'),
+                          onPressed: () =>
+                              MediaService.instance.speak('${it['better']}'),
                         ),
                       ],
                     ),
-                    Text('${it['why']}', style: const TextStyle(color: Colors.black54)),
+                    Text(
+                      '${it['why']}',
+                      style: const TextStyle(color: Colors.black54),
+                    ),
                   ],
                 ),
               ),

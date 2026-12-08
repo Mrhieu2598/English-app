@@ -33,6 +33,16 @@ Future<void> learnWords(int n) async {
   }
 }
 
+/// Cuộn danh sách trên cùng tới khi thấy [f] rồi bấm (cho mục nằm cuối danh sách dài).
+Future<void> scrollAndTap(WidgetTester tester, Finder f) async {
+  await tester.scrollUntilVisible(f, 300, scrollable: find.byType(Scrollable).last);
+  await tapAndSettle(tester, f);
+}
+
+Finder get passageList => find
+    .descendant(of: find.byKey(const Key('passage-list')), matching: find.byType(Scrollable))
+    .first;
+
 Future<void> pumpScreen(WidgetTester tester, Widget screen) async {
   usePhoneSize(tester);
   await tester.pumpWidget(MaterialApp(theme: buildTheme(), home: screen));
@@ -126,6 +136,8 @@ void main() {
     }
     expect(find.text('Xong rồi!'), findsOneWidget);
     await tapAndSettle(tester, find.text('Tuyệt'));
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 800));
+    await tester.pumpAndSettle();
     expect(find.text('Học tiếng Anh mỗi ngày'), findsOneWidget);
     expect(await AppDb.instance.countLearned(), 10);
     expect(find.textContaining('Đã học 10 từ'), findsOneWidget);
@@ -362,5 +374,111 @@ void main() {
     await tapAndSettle(tester, find.byKey(const Key('tile-talk')));
     await tapAndSettle(tester, find.text('Nói live'));
     expect(Settings.instance.chatMode, 'live');
+  });
+
+  testWidgets('Chọn trình độ 150 -> mục tiêu 750: tạo lộ trình, trang chủ đổi theo',
+      (tester) async {
+    await pumpApp(tester);
+    await tapAndSettle(tester, find.byKey(const Key('home-level')));
+    await tapAndSettle(tester, find.byKey(const Key('start-0')));
+    await tapAndSettle(tester, find.byKey(const Key('target-2')));
+    expect(find.textContaining('150 → 750'), findsOneWidget);
+    await tapAndSettle(tester, find.byKey(const Key('level-save')));
+    expect(find.text('TOEIC 150 → 750'), findsOneWidget);
+    expect(Settings.instance.levelChosen, isTrue);
+    expect(Settings.instance.newWordsPerDay, 8);
+    expect(find.byKey(const Key('stage-0')), findsOneWidget);
+    expect(find.text('👉 Bạn đang ở đây'), findsOneWidget);
+    // Lên chặng 2
+    await scrollAndTap(tester, find.byKey(const Key('stage-done')));
+    await tapAndSettle(tester, find.byKey(const Key('stage-confirm')));
+    expect(Settings.instance.stageIndex, 1);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('home-roadmap')), findsOneWidget);
+    expect(find.textContaining('Chặng 2/'), findsOneWidget);
+    expect(find.textContaining('8 từ hôm nay'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Nghe đoạn văn: tự đọc từng câu, ẩn lời, làm bài, chấm điểm', (tester) async {
+    await Settings.instance.setLevel(350, 750);
+    await pumpApp(tester);
+    await tapAndSettle(tester, find.text('Test'));
+    await tapAndSettle(tester, find.byKey(const Key('test-listen-passage')));
+    expect(gemini.passageKinds, ['listening']);
+    expect(gemini.passageLevel!.cefr, 'A2');
+    expect(find.text('Office Announcement'), findsOneWidget);
+    expect(media.spoken, contains('The meeting starts at nine.'));
+    expect(find.byKey(const Key('passage-text')), findsNothing); // chưa cho xem lời
+    await tapAndSettle(tester, find.byKey(const Key('pq-0-1')));
+    await tapAndSettle(tester, find.byKey(const Key('pq-1-0')));
+    await tapAndSettle(tester, find.byKey(const Key('passage-submit')));
+    await tester.scrollUntilVisible(find.byKey(const Key('passage-result')), 300,
+        scrollable: passageList);
+    expect(find.textContaining('Đúng 1/2'), findsOneWidget);
+    await tester.scrollUntilVisible(find.byKey(const Key('passage-text')), -300,
+        scrollable: passageList);
+    expect(find.textContaining('bring your laptop'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Đọc đoạn văn: hiện bài, bản dịch, đúng hết', (tester) async {
+    await pumpApp(tester);
+    await tapAndSettle(tester, find.text('Test'));
+    await tapAndSettle(tester, find.byKey(const Key('test-reading')));
+    expect(find.text('Email from HR'), findsOneWidget);
+    expect(find.byKey(const Key('passage-text')), findsOneWidget);
+    await tapAndSettle(tester, find.byKey(const Key('passage-translate')));
+    expect(find.text('Chào buổi sáng mọi người.'), findsOneWidget);
+    await tapAndSettle(tester, find.byKey(const Key('pq-0-1')));
+    await tapAndSettle(tester, find.byKey(const Key('pq-1-2')));
+    await tapAndSettle(tester, find.byKey(const Key('passage-submit')));
+    await tester.scrollUntilVisible(find.textContaining('announcement  ·'), 300,
+        scrollable: passageList);
+    expect(find.textContaining('Đúng 2/2'), findsOneWidget);
+    expect(find.textContaining('announcement  ·'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Đoạn văn: lỗi key thì báo lỗi và Thử lại được', (tester) async {
+    gemini.fail = true;
+    await pumpApp(tester);
+    await tapAndSettle(tester, find.text('Test'));
+    await tapAndSettle(tester, find.byKey(const Key('test-reading')));
+    expect(find.textContaining('API key'), findsOneWidget);
+    gemini.fail = false;
+    await tapAndSettle(tester, find.text('Thử lại'));
+    expect(find.text('Email from HR'), findsOneWidget);
+  });
+
+  testWidgets('Viết đoạn văn: đếm từ, nộp, AI chấm và có bài mẫu', (tester) async {
+    await pumpApp(tester);
+    await tapAndSettle(tester, find.text('Test'));
+    await tapAndSettle(tester, find.byKey(const Key('test-essay')));
+    expect(find.byKey(const Key('essay-task')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('essay-input')), 'Dear manager, I want rest on Friday because I am sick. Thank you.');
+    await tester.pumpAndSettle();
+    expect(find.text('13 từ'), findsOneWidget);
+    await tapAndSettle(tester, find.byKey(const Key('essay-submit')));
+    expect(gemini.essay, contains('Friday'));
+    expect(find.byKey(const Key('essay-result')), findsOneWidget);
+    expect(find.text('7'), findsOneWidget);
+    expect(find.textContaining('take a day off on Friday'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Thanh điều hướng dưới chuyển đủ 5 tab', (tester) async {
+    await pumpApp(tester);
+    await tapAndSettle(tester, find.text('Từ vựng'));
+    expect(find.text('Chủ đề từ vựng'), findsOneWidget);
+    await tapAndSettle(tester, find.text('Nói'));
+    expect(find.text('Nói chuyện với AI'), findsOneWidget);
+    await tapAndSettle(tester, find.text('Test'));
+    expect(find.text('Bài test'), findsOneWidget);
+    await tapAndSettle(tester, find.text('Cài đặt').last);
+    expect(find.byKey(const Key('set-level')), findsOneWidget);
+    await tapAndSettle(tester, find.text('Trang chủ'));
+    expect(find.text('Học tiếng Anh mỗi ngày'), findsOneWidget);
   });
 }

@@ -6,7 +6,12 @@ import 'dart:math';
 
 import 'package:english_app/main.dart';
 import 'package:english_app/screens/listening_test_screen.dart';
+import 'package:english_app/screens/essay_screen.dart';
+import 'package:english_app/screens/level_screen.dart';
+import 'package:english_app/screens/passage_screen.dart';
+import 'package:english_app/screens/roadmap_screen.dart';
 import 'package:english_app/services/db.dart';
+import 'package:english_app/services/settings.dart';
 import 'package:english_app/theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -88,6 +93,36 @@ void main() {
 
     await tester.pumpWidget(const EnglishApp(openConfirm: true));
     await shot(tester, '0-nhac-hoc');
+  });
+
+  testWidgets('chụp màn hình trình độ, lộ trình, đoạn văn, bài viết', skip: _skip, (tester) async {
+    usePhoneSize(tester);
+    Future<void> show(Widget w) async {
+      await tester.pumpWidget(MaterialApp(
+          theme: buildTheme(), debugShowCheckedModeBanner: false, home: w));
+      await tester.pumpAndSettle();
+    }
+
+    await show(const LevelScreen());
+    await shot(tester, '9-trinh-do');
+    await Settings.instance.setLevel(350, 750);
+    await show(const RoadmapScreen());
+    await shot(tester, '10-lo-trinh');
+    await show(const PassageScreen(kind: 'listening'));
+    await shot(tester, '11-nghe-doan-van');
+    await show(const PassageScreen(kind: 'reading'));
+    await tap(tester, find.byKey(const Key('pq-0-1')));
+    await tap(tester, find.byKey(const Key('pq-1-0')));
+    await tap(tester, find.byKey(const Key('passage-submit')));
+    await shot(tester, '12-doc-doan-van');
+    await show(const EssayScreen());
+    await tester.enterText(find.byKey(const Key('essay-input')),
+        'Dear Mr. Smith, I want rest on Friday because I am sick. Thank you very much.');
+    await tap(tester, find.byKey(const Key('essay-submit')));
+    await shot(tester, '13-viet-doan-van');
+    // Trang chủ có lộ trình
+    await tester.pumpWidget(const EnglishApp(openConfirm: false));
+    await shot(tester, '1b-trang-chu-lo-trinh');
   });
 }
 

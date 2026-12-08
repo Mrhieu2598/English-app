@@ -31,11 +31,13 @@ class MediaService {
   Future<void> _init() async {
     try {
       tts.setStartHandler(() => _ttsSpeaking = true);
-      tts.setCompletionHandler(() => _ttsSpeaking = false);
-      tts.setCancelHandler(() => _ttsSpeaking = false);
-      tts.setErrorHandler((_) => _ttsSpeaking = false);
+      tts.setCompletionHandler(() => _finished(true));
+      tts.setCancelHandler(() => _finished(false));
+      tts.setErrorHandler((_) => _finished(false));
       await tts.awaitSpeakCompletion(false);
-      await tts.setQueueMode(0); // đọc câu mới thì ngắt câu cũ, không cần stop()
+      await tts.setQueueMode(
+        0,
+      ); // đọc câu mới thì ngắt câu cũ, không cần stop()
       for (final lang in ['en-US', 'en-GB', 'en']) {
         final ok = await tts.isLanguageAvailable(lang);
         if (ok == true || ok == 1) {
@@ -57,8 +59,11 @@ class MediaService {
     if (w.ipa == null) {
       try {
         final r = await http
-            .get(Uri.parse(
-                'https://api.dictionaryapi.dev/api/v2/entries/en/${Uri.encodeComponent(w.word)}'))
+            .get(
+              Uri.parse(
+                'https://api.dictionaryapi.dev/api/v2/entries/en/${Uri.encodeComponent(w.word)}',
+              ),
+            )
             .timeout(const Duration(seconds: 8));
         if (r.statusCode == 200) {
           final entries = jsonDecode(r.body) as List<dynamic>;
@@ -66,11 +71,17 @@ class MediaService {
             for (final ph in (e['phonetics'] as List<dynamic>? ?? [])) {
               final text = ph['text'] as String?;
               var audio = ph['audio'] as String?;
-              if (audio != null && audio.startsWith('//')) audio = 'https:$audio';
-              if (w.ipa == null && text != null && text.isNotEmpty) w.ipa = text;
+              if (audio != null && audio.startsWith('//')) {
+                audio = 'https:$audio';
+              }
+              if (w.ipa == null && text != null && text.isNotEmpty) {
+                w.ipa = text;
+              }
               // Ưu tiên giọng Mỹ (-us.mp3)
               if (audio != null && audio.isNotEmpty) {
-                if (w.audioUrl == null || audio.contains('-us.')) w.audioUrl = audio;
+                if (w.audioUrl == null || audio.contains('-us.')) {
+                  w.audioUrl = audio;
+                }
               }
             }
             w.ipa ??= e['phonetic'] as String?;
@@ -86,12 +97,17 @@ class MediaService {
       final key = await Settings.instance.pixabayKey();
       if (key != null && key.isNotEmpty) {
         try {
-          final r = await http.get(Uri.parse(
+          final r = await http.get(
+            Uri.parse(
               'https://pixabay.com/api/?key=$key&q=${Uri.encodeComponent(w.word)}'
-              '&image_type=illustration&safesearch=true&per_page=3&lang=en'));
+              '&image_type=illustration&safesearch=true&per_page=3&lang=en',
+            ),
+          );
           if (r.statusCode == 200) {
             final hits = jsonDecode(r.body)['hits'] as List<dynamic>;
-            w.imageUrl = hits.isEmpty ? '' : hits.first['webformatURL'] as String;
+            w.imageUrl = hits.isEmpty
+                ? ''
+                : hits.first['webformatURL'] as String;
             changed = true;
           }
         } catch (e) {
@@ -107,10 +123,14 @@ class MediaService {
     final url = w.audioUrl;
     if (url == null || url.isEmpty) return null;
     try {
-      final dir = Directory('${(await getApplicationCacheDirectory()).path}/audio');
+      final dir = Directory(
+        '${(await getApplicationCacheDirectory()).path}/audio',
+      );
       final f = File('${dir.path}/${w.id}.mp3');
       if (await f.exists() && await f.length() > 1000) return f;
-      final r = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 6));
+      final r = await http
+          .get(Uri.parse(url))
+          .timeout(const Duration(seconds: 6));
       if (r.statusCode != 200 || r.bodyBytes.length < 1000) return null;
       await dir.create(recursive: true);
       await f.writeAsBytes(r.bodyBytes, flush: true);
@@ -130,7 +150,9 @@ class MediaService {
       try {
         if (_ttsSpeaking) await tts.stop();
         await _player.stop();
-        await _player.play(DeviceFileSource(file.path)).timeout(const Duration(seconds: 3));
+        await _player
+            .play(DeviceFileSource(file.path))
+            .timeout(const Duration(seconds: 3));
         return;
       } catch (e) {
         debugPrint('Không phát được audio, dùng giọng máy: $e');
@@ -147,13 +169,45 @@ class MediaService {
   Future<void> speak(String text) async {
     await init();
     await _player.stop();
-    unawaited(tts.speak(text).catchError((Object e) {
+    unawaited(
+      tts.speak(text).catchError((Object e) {
+        debugPrint('TTS lỗi: $e');
+      }),
+    );
+  }
+
+  Completer<bool>? _waiting;
+  void _finished(bool done) {
+    _ttsSpeaking = false;
+    final w = _waiting;
+    _waiting = null;
+    if (w != null && !w.isCompleted) w.complete(done);
+  }
+
+  /// Đọc [text] và chờ đọc xong. Trả về false nếu bị dừng giữa chừng.
+  /// [rate]: tốc độ đọc (mặc định 0.42, chậm cho người mới).
+  Future<bool> speakAndWait(String text, {double rate = 0.42}) async {
+    await init();
+    await _player.stop();
+    _finished(false); // huỷ lượt chờ cũ (nếu có)
+    final c = _waiting = Completer<bool>();
+    try {
+      await tts.setSpeechRate(rate);
+      await tts.speak(text);
+    } catch (e) {
       debugPrint('TTS lỗi: $e');
-    }));
+      _finished(false);
+    }
+    // Phòng khi engine không báo xong: ước lượng ~ 12 ký tự / giây.
+    final limit = Duration(seconds: 5 + text.length ~/ 6);
+    final done = await c.future.timeout(limit, onTimeout: () => true);
+    await tts.setSpeechRate(0.42);
+    return done;
   }
 
   Future<void> stop() async {
-    if (_ttsSpeaking) await tts.stop();
+    if (_ttsSpeaking || _waiting != null) await tts.stop();
+    _finished(false);
     await _player.stop();
   }
 }

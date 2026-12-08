@@ -16,9 +16,8 @@ class Settings {
   static Map<String, String>? fakeSecure;
   Future<String?> _read(String k) async =>
       fakeSecure != null ? fakeSecure![k] : _secure.read(key: k);
-  Future<void> _write(String k, String v) async => fakeSecure != null
-      ? fakeSecure![k] = v
-      : _secure.write(key: k, value: v);
+  Future<void> _write(String k, String v) async =>
+      fakeSecure != null ? fakeSecure![k] = v : _secure.write(key: k, value: v);
 
   Future<void> load() async => _p = await SharedPreferences.getInstance();
 
@@ -50,16 +49,38 @@ class Settings {
 
   String get geminiModel =>
       _p.getString('geminiModel') ?? GeminiService.defaultModel;
-  Future<void> setGeminiModel(String v) => _p.setString('geminiModel', v.trim());
+  Future<void> setGeminiModel(String v) =>
+      _p.setString('geminiModel', v.trim());
 
   /// Chế độ nói với AI: 'live' (nói trực tiếp) hoặc 'push' (bấm nói rồi gửi).
   String get chatMode => _p.getString('chatMode') ?? 'live';
   Future<void> setChatMode(String v) => _p.setString('chatMode', v);
   bool get liveAllowInterrupt => _p.getBool('liveAllowInterrupt') ?? false;
-  Future<void> setLiveAllowInterrupt(bool v) => _p.setBool('liveAllowInterrupt', v);
+  Future<void> setLiveAllowInterrupt(bool v) =>
+      _p.setBool('liveAllowInterrupt', v);
 
   String get liveModel => _p.getString('liveModel') ?? '';
   Future<void> setLiveModel(String v) => _p.setString('liveModel', v.trim());
+
+  /// Trình độ TOEIC lúc bắt đầu và mục tiêu. levelChosen = đã chọn lần nào chưa.
+  bool get levelChosen => _p.getBool('levelChosen') ?? false;
+  int get toeicStart => _p.getInt('toeicStart') ?? 350;
+  int get toeicTarget => _p.getInt('toeicTarget') ?? 750;
+  int get stageIndex => _p.getInt('stageIndex') ?? 0;
+  /// Tăng mỗi khi trình độ / chặng đổi, để các màn hình vẽ lại.
+  final levelVersion = ValueNotifier<int>(0);
+  Future<void> setStageIndex(int v) async {
+    await _p.setInt('stageIndex', v);
+    levelVersion.value++;
+  }
+
+  Future<void> setLevel(int start, int target) async {
+    await _p.setInt('toeicStart', start);
+    await _p.setInt('toeicTarget', target);
+    await _p.setInt('stageIndex', 0);
+    await _p.setBool('levelChosen', true);
+    levelVersion.value++;
+  }
 
   Future<String?> geminiKey() => _read('geminiKey');
   Future<void> setGeminiKey(String v) => _write('geminiKey', v.trim());

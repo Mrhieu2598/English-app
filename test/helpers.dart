@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:english_app/models.dart';
 import 'package:english_app/services/db.dart';
 import 'package:english_app/services/gemini_service.dart';
+import 'package:english_app/services/level.dart';
 import 'package:english_app/services/live_service.dart';
 import 'package:english_app/services/media_service.dart';
 import 'package:english_app/services/reminder_service.dart';
@@ -27,6 +28,12 @@ class FakeMedia extends MediaService {
   Future<void> playWord(Word w) async => spoken.add(w.word);
   @override
   Future<void> speak(String text) async => spoken.add(text);
+  @override
+  Future<bool> speakAndWait(String text, {double rate = 0.42}) async {
+    spoken.add(text);
+    return true;
+  }
+
   @override
   Future<void> stop() async {}
 }
@@ -106,6 +113,71 @@ class FakeGemini extends GeminiService {
   }) async {
     pronounced.add(word);
     return {'heard': 'ofis', 'correct': false, 'score': 6, 'tip': 'Nhấn âm đầu: OF-fice.'};
+  }
+
+  final passageKinds = <String>[];
+  Level? passageLevel;
+  @override
+  Future<Passage> makePassage({
+    required String kind,
+    required Level level,
+    required List<String> learnedWords,
+  }) async {
+    if (fail) throw GeminiException('Gemini API key không đúng.');
+    passageKinds.add(kind);
+    passageLevel = level;
+    return Passage.fromJson({
+      'title': kind == 'listening' ? 'Office Announcement' : 'Email from HR',
+      'text': 'Good morning everyone. The meeting starts at nine. Please bring your laptop!',
+      'translationVi': 'Chào buổi sáng mọi người.',
+      'questions': [
+        {
+          'q': 'When does the meeting start?',
+          'options': ['At eight', 'At nine', 'At ten', 'At noon'],
+          'answer': 1,
+          'explainVi': 'Câu "starts at nine".'
+        },
+        {
+          'q': 'What should people bring?',
+          'options': ['A pen', 'Lunch', 'A laptop', 'Nothing'],
+          'answer': 2,
+          'explainVi': 'Câu "bring your laptop".'
+        },
+      ],
+      'vocab': [
+        {'word': 'announcement', 'meaningVi': 'thông báo'}
+      ],
+    });
+  }
+
+  @override
+  Future<EssayTask> makeEssayTask(Level level) async => EssayTask(
+        task: 'Write an email to your manager asking for a day off.',
+        taskVi: 'Viết email xin nghỉ một ngày.',
+        email: '',
+        hintsVi: ['Lý do', 'Ngày nghỉ'],
+        minWords: level.essayWords.$1,
+        maxWords: level.essayWords.$2,
+      );
+
+  String? essay;
+  @override
+  Future<Map<String, dynamic>> gradeEssay({
+    required EssayTask task,
+    required String answer,
+    required Level level,
+  }) async {
+    essay = answer;
+    return {
+      'score': 7,
+      'levelEstimate': 'A2',
+      'comment': 'Bài viết rõ ý.',
+      'strengths': ['Đủ ý'],
+      'errors': [
+        {'original': 'I want rest', 'fix': 'I would like to take a day off', 'why': 'Lịch sự hơn.'}
+      ],
+      'improved': 'Dear Mr. Smith, I would like to take a day off on Friday.',
+    };
   }
 
   List<ChatMessage>? reviewed;

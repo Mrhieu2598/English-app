@@ -15,6 +15,14 @@ Future<void> settle(WidgetTester tester, [int seconds = 2]) async {
 }
 
 Future<void> tap(WidgetTester tester, Finder f) async {
+  // Danh sách dài chỉ dựng phần đang thấy: cuộn xuống (rồi lên) cho tới khi thấy.
+  if (f.evaluate().isEmpty) {
+    try {
+      await tester.scrollUntilVisible(f, 250, scrollable: find.byType(Scrollable).first);
+    } catch (_) {
+      await tester.scrollUntilVisible(f, -250, scrollable: find.byType(Scrollable).first);
+    }
+  }
   await tester.ensureVisible(f);
   await settle(tester, 1);
   await tester.tap(f);
@@ -95,6 +103,24 @@ void main() {
     expect(find.text('✍️ Writing'), findsOneWidget);
     await tester.pageBack();
     await settle(tester);
+    // Đoạn văn dài cần Gemini key: không có key thì báo lỗi, không treo
+    await tap(tester, find.byKey(const Key('test-reading')));
+    await settle(tester, 3);
+    expect(find.textContaining('API key'), findsOneWidget);
+    expect(find.text('Thử lại'), findsOneWidget);
+    await tester.pageBack();
+    await settle(tester);
+
+    // Chọn trình độ và xem lộ trình
+    await tap(tester, find.text('Trang chủ'));
+    await tap(tester, find.byKey(const Key('home-level')));
+    await tap(tester, find.byKey(const Key('start-1')));
+    await tap(tester, find.byKey(const Key('target-2')));
+    await tap(tester, find.byKey(const Key('level-save')));
+    expect(find.text('TOEIC 350 → 750'), findsOneWidget);
+    await tester.pageBack();
+    await settle(tester);
+    expect(find.byKey(const Key('home-roadmap')), findsOneWidget);
 
     // Cài đặt
     await tap(tester, find.text('Cài đặt'));
