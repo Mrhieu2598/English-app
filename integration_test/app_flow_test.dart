@@ -68,7 +68,11 @@ void main() {
     expect(find.byKey(const Key('live-start')), findsOneWidget);
     await tester.pageBack();
     await settle(tester);
-    // Chế độ bấm để nói
+    // Chế độ bấm để nói (cuộn lên đầu vì màn hình máy ảo nhỏ)
+    await tester.scrollUntilVisible(find.byKey(const Key('chat-mode')), -200,
+        scrollable: find
+            .ancestor(of: find.byKey(const Key('scenario-0')), matching: find.byType(Scrollable))
+            .first);
     await tap(tester, find.text('Bấm để nói'));
     await tap(tester, find.byKey(const Key('scenario-0')));
     await settle(tester, 3);
