@@ -34,6 +34,12 @@ Thêm ở repo > Settings > Secrets and variables > Actions. Giữ bản sao `re
 4. Mỗi lần chạy xong sẽ có một bản mới ở mục **Releases** (v1.0.1, v1.0.2, …) kèm file APK.
 5. Cài và cập nhật trên điện thoại bằng **Obtainium** (thêm app bằng link repo), hoặc tải APK trong Releases về cài tay.
 
+## Cài và tự cập nhật bằng Obtainium
+
+1. Cài Obtainium từ https://github.com/ImranR98/Obtainium/releases (file `app-arm64-v8a-release.apk` cho đa số điện thoại).
+2. Mở Obtainium > **Add App** > dán `https://github.com/Mrhieu2598/English-app` > **Add**.
+3. Bấm **Install**. Lần sau có bản mới, Obtainium báo và cài đè, dữ liệu học vẫn giữ nguyên.
+
 ## Cách 2: build trên máy mình
 
 1. Cài [Flutter](https://docs.flutter.dev/get-started/install) và Android Studio.
