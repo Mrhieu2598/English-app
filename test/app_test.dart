@@ -295,4 +295,72 @@ void main() {
     await tapAndSettle(tester, find.byKey(const Key('confirm-start')));
     expect(find.text('open'), findsOneWidget);
   });
+
+  testWidgets('Đọc thử có Gemini key: ghi âm, AI chấm điểm và gợi ý', (tester) async {
+    Settings.fakeSecure!['geminiKey'] = 'test-key';
+    await pumpApp(tester);
+    await tapAndSettle(tester, find.byKey(const Key('tile-new')));
+    await tapAndSettle(tester, find.byKey(const Key('btn-pronounce')));
+    expect(find.textContaining('Đang ghi âm'), findsOneWidget);
+    await tapAndSettle(tester, find.byKey(const Key('btn-pronounce'))); // bấm dừng
+    expect(recorder.started, 1);
+    expect(gemini.pronounced, ['office']);
+    expect(find.textContaining('Điểm: 6/10'), findsOneWidget);
+    expect(find.textContaining('OF-fice'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Đọc thử tự dừng sau 4 giây', (tester) async {
+    Settings.fakeSecure!['geminiKey'] = 'test-key';
+    await pumpApp(tester);
+    await tapAndSettle(tester, find.byKey(const Key('tile-new')));
+    await tapAndSettle(tester, find.byKey(const Key('btn-pronounce')));
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Điểm: 6/10'), findsOneWidget);
+  });
+
+  testWidgets('Nói live: mặc định là chế độ live, hiện lời thoại, kết thúc có nhận xét',
+      (tester) async {
+    await Settings.instance.setChatMode('live');
+    await pumpApp(tester);
+    await tapAndSettle(tester, find.byKey(const Key('tile-talk')));
+    await tester.tap(find.byKey(const Key('scenario-0')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final s = lastLive!;
+    expect(s.prompt, contains('English'));
+    expect(find.byKey(const Key('live-end')), findsOneWidget);
+    s.say('ai', 'Hello! ');
+    s.say('ai', 'What is your name?', append: true);
+    s.say('user', 'I from Hanoi');
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Hello! What is your name?'), findsOneWidget);
+    expect(find.text('I from Hanoi'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('live-end')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(s.stopped, isTrue);
+    expect(gemini.reviewed!.length, 2);
+    expect(find.text('✅ I am from Hanoi.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Nói live: thiếu key thì báo lỗi và có nút Bắt đầu lại', (tester) async {
+    await Settings.instance.setChatMode('live');
+    liveFailWith = 'Chưa có Gemini API key. Vào Cài đặt để nhập.';
+    await pumpApp(tester);
+    await tapAndSettle(tester, find.byKey(const Key('tile-talk')));
+    await tapAndSettle(tester, find.byKey(const Key('scenario-0')));
+    expect(find.textContaining('API key'), findsOneWidget);
+    expect(find.byKey(const Key('live-start')), findsOneWidget);
+  });
+
+  testWidgets('Chuyển chế độ nói chuyện được lưu lại', (tester) async {
+    await pumpApp(tester);
+    await tapAndSettle(tester, find.byKey(const Key('tile-talk')));
+    await tapAndSettle(tester, find.text('Nói live'));
+    expect(Settings.instance.chatMode, 'live');
+  });
 }

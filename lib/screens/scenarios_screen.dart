@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../services/settings.dart';
 import '../theme.dart';
 import 'chat_screen.dart';
+import 'live_chat_screen.dart';
 
 class Scenario {
   final String emoji, name, subtitle, prompt;
@@ -9,7 +11,7 @@ class Scenario {
   const Scenario(this.emoji, this.name, this.subtitle, this.color, this.prompt);
 }
 
-class ScenariosScreen extends StatelessWidget {
+class ScenariosScreen extends StatefulWidget {
   const ScenariosScreen({super.key});
 
   static const scenarios = [
@@ -32,7 +34,21 @@ class ScenariosScreen extends StatelessWidget {
   ];
 
   @override
+  State<ScenariosScreen> createState() => _ScenariosScreenState();
+}
+
+class _ScenariosScreenState extends State<ScenariosScreen> {
+  String get _mode => Settings.instance.chatMode;
+
+  void _open(Scenario sc) {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => _mode == 'live' ? LiveChatScreen(scenario: sc) : ChatScreen(scenario: sc),
+    ));
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final live = _mode == 'live';
     return Scaffold(
       appBar: AppBar(title: const Text('Nói chuyện với AI')),
       body: ListView(
@@ -40,21 +56,51 @@ class ScenariosScreen extends StatelessWidget {
         children: [
           GradientCard(
             gradient: const LinearGradient(colors: [AppColors.orange, AppColors.pink]),
-            child: const Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('🎙️', style: TextStyle(fontSize: 40)),
-                SizedBox(width: 14),
-                Expanded(
-                  child: Text(
-                    'Chọn một tình huống, bấm micro và nói. AI sẽ trả lời, đọc to và sửa lỗi cho bạn.',
-                    style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600),
+                Row(
+                  children: [
+                    Text(live ? '🎧' : '🎙️', style: const TextStyle(fontSize: 36)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        live
+                            ? 'Nói live: cứ nói tự nhiên, AI nghe và trả lời ngay bằng giọng, không cần bấm gửi.'
+                            : 'Bấm micro để nói (hoặc gõ), xem lại chữ rồi gửi. AI sửa lỗi từng câu.',
+                        style: const TextStyle(
+                            color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                SegmentedButton<String>(
+                  key: const Key('chat-mode'),
+                  style: SegmentedButton.styleFrom(
+                    backgroundColor: Colors.white.withValues(alpha: 0.2),
+                    foregroundColor: Colors.white,
+                    selectedBackgroundColor: Colors.white,
+                    selectedForegroundColor: AppColors.orange,
+                    side: const BorderSide(color: Colors.white),
                   ),
+                  segments: const [
+                    ButtonSegment(
+                        value: 'live', icon: Icon(Icons.graphic_eq_rounded), label: Text('Nói live')),
+                    ButtonSegment(
+                        value: 'push', icon: Icon(Icons.touch_app_rounded), label: Text('Bấm để nói')),
+                  ],
+                  selected: {_mode},
+                  onSelectionChanged: (v) async {
+                    await Settings.instance.setChatMode(v.first);
+                    setState(() {});
+                  },
                 ),
               ],
             ),
           ),
           const SizedBox(height: 14),
-          for (final (i, sc) in scenarios.indexed)
+          for (final (i, sc) in ScenariosScreen.scenarios.indexed)
             Card(
               key: Key('scenario-$i'),
               child: ListTile(
@@ -63,8 +109,7 @@ class ScenariosScreen extends StatelessWidget {
                 title: Text(sc.name, style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text(sc.subtitle),
                 trailing: Icon(Icons.chevron_right_rounded, color: sc.color),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => ChatScreen(scenario: sc))),
+                onTap: () => _open(sc),
               ),
             ),
         ],

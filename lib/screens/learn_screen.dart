@@ -1,7 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models.dart';
+import 'dart:async';
+
 import '../services/db.dart';
+import '../services/gemini_service.dart';
+import '../services/settings.dart';
+import '../services/voice_recorder.dart';
 import '../services/media_service.dart';
 import '../services/speech_service.dart';
 import '../theme.dart';
@@ -23,6 +28,10 @@ class _LearnScreenState extends State<LearnScreen> {
   String? _heard;
   bool _listening = false;
   bool _busy = false;
+  bool _recording = false;
+  bool _grading = false;
+  Map<String, dynamic>? _grade;
+  Timer? _autoStop;
 
   Word get _w => widget.words[_i];
 
@@ -34,8 +43,10 @@ class _LearnScreenState extends State<LearnScreen> {
 
   @override
   void dispose() {
+    _autoStop?.cancel();
     MediaService.instance.stop();
     SpeechService.instance.stop();
+    if (_recording) VoiceRecorder.instance.cancel();
     super.dispose();
   }
 
@@ -69,10 +80,74 @@ class _LearnScreenState extends State<LearnScreen> {
         _i++;
         _showMeaning = false;
         _heard = null;
+        _grade = null;
       });
       _prepare();
     } finally {
       _busy = false;
+    }
+  }
+
+  /// Bấm "Đọc thử": nếu có Gemini key thì ghi âm và để AI nghe chấm điểm
+  /// (chuẩn hơn nhận giọng của điện thoại). Không có key thì dùng cách cũ.
+  Future<void> _onPronounce() async {
+    if (_grading || _listening) return;
+    if (_recording) return _stopAndGrade();
+    final key = await Settings.instance.geminiKey();
+    if (key == null || key.isEmpty) return _tryPronounce();
+    await MediaService.instance.stop();
+    final ok = await VoiceRecorder.instance.start();
+    if (!mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Không bật được micro. Kiểm tra quyền micro của app.')));
+      return;
+    }
+    setState(() {
+      _recording = true;
+      _grade = null;
+      _heard = null;
+    });
+    _autoStop = Timer(const Duration(seconds: 4), _stopAndGrade);
+  }
+
+  Future<void> _stopAndGrade() async {
+    _autoStop?.cancel();
+    if (!_recording) return;
+    final w = _w;
+    setState(() {
+      _recording = false;
+      _grading = true;
+    });
+    final wav = await VoiceRecorder.instance.stop();
+    if (wav == null) {
+      if (mounted) {
+        setState(() {
+          _grading = false;
+          _grade = {
+            'heard': '',
+            'correct': false,
+            'score': 0,
+            'tip': 'Không nghe thấy tiếng. Bấm lại rồi đọc to, rõ hơn nhé.'
+          };
+        });
+      }
+      return;
+    }
+    try {
+      final g = await GeminiService.instance.checkPronunciation(word: w.word, wav: wav);
+      if (!mounted || w != _w) return;
+      setState(() => _grade = g);
+    } catch (e) {
+      if (!mounted || w != _w) return;
+      setState(() => _grade = {
+            'heard': '',
+            'correct': false,
+            'score': 0,
+            'tip': 'AI chưa chấm được ($e). Thử lại sau nhé.'
+          });
+    } finally {
+      if (mounted) setState(() => _grading = false);
     }
   }
 
@@ -214,11 +289,35 @@ class _LearnScreenState extends State<LearnScreen> {
                         foregroundColor: AppColors.orange,
                         side: const BorderSide(color: AppColors.orange, width: 1.5),
                       ),
-                      icon: Icon(_listening ? Icons.graphic_eq_rounded : Icons.mic_rounded),
-                      label: Text(_listening ? 'Đang nghe...' : 'Đọc thử'),
-                      onPressed: _listening ? null : _tryPronounce,
+                      key: const Key('btn-pronounce'),
+                      icon: Icon(_recording
+                          ? Icons.stop_circle_rounded
+                          : (_listening || _grading)
+                              ? Icons.graphic_eq_rounded
+                              : Icons.mic_rounded),
+                      label: Text(_recording
+                          ? 'Đang ghi âm... bấm để dừng'
+                          : _grading
+                              ? 'AI đang chấm...'
+                              : _listening
+                                  ? 'Đang nghe...'
+                                  : 'Đọc thử'),
+                      onPressed: (_listening || _grading) ? null : _onPronounce,
                     ),
                   ),
+                  if (_grade != null) ...[
+                    const SizedBox(height: 12),
+                    ResultBanner(
+                      key: const Key('pronounce-result'),
+                      ok: _grade!['correct'] == true,
+                      text: [
+                        if ((_grade!['heard'] ?? '').toString().isNotEmpty)
+                          'AI nghe thành: "${_grade!['heard']}"',
+                        'Điểm: ${_grade!['score'] ?? 0}/10',
+                        if ((_grade!['tip'] ?? '').toString().isNotEmpty) '${_grade!['tip']}',
+                      ].join('\n'),
+                    ),
+                  ],
                   if (_heard != null && _heard!.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     ResultBanner(

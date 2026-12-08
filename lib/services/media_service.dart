@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
 
 import '../models.dart';
 import 'db.dart';
@@ -19,10 +21,33 @@ class MediaService {
   late final FlutterTts tts = FlutterTts();
   late final AudioPlayer _player = AudioPlayer();
 
-  Future<void> init() async {
-    await tts.setLanguage('en-US');
-    await tts.setSpeechRate(0.42); // chậm cho người mới học
-    await tts.awaitSpeakCompletion(false);
+  Future<void>? _ready;
+  bool _ttsSpeaking = false;
+
+  /// Khởi tạo giọng đọc một lần. Các lệnh đọc đều chờ bước này xong,
+  /// vì Android bỏ qua lệnh đọc gửi tới trước khi engine sẵn sàng.
+  Future<void> init() => _ready ??= _init();
+
+  Future<void> _init() async {
+    try {
+      tts.setStartHandler(() => _ttsSpeaking = true);
+      tts.setCompletionHandler(() => _ttsSpeaking = false);
+      tts.setCancelHandler(() => _ttsSpeaking = false);
+      tts.setErrorHandler((_) => _ttsSpeaking = false);
+      await tts.awaitSpeakCompletion(false);
+      await tts.setQueueMode(0); // đọc câu mới thì ngắt câu cũ, không cần stop()
+      for (final lang in ['en-US', 'en-GB', 'en']) {
+        final ok = await tts.isLanguageAvailable(lang);
+        if (ok == true || ok == 1) {
+          await tts.setLanguage(lang);
+          break;
+        }
+      }
+      await tts.setSpeechRate(0.42); // chậm cho người mới học
+      await _player.setReleaseMode(ReleaseMode.stop);
+    } catch (e) {
+      debugPrint('Khởi tạo giọng đọc lỗi: $e');
+    }
   }
 
   /// Lấy IPA + link âm thanh (Free Dictionary API) và ảnh (Pixabay, nếu có key).
@@ -40,7 +65,8 @@ class MediaService {
           for (final e in entries) {
             for (final ph in (e['phonetics'] as List<dynamic>? ?? [])) {
               final text = ph['text'] as String?;
-              final audio = ph['audio'] as String?;
+              var audio = ph['audio'] as String?;
+              if (audio != null && audio.startsWith('//')) audio = 'https:$audio';
               if (w.ipa == null && text != null && text.isNotEmpty) w.ipa = text;
               // Ưu tiên giọng Mỹ (-us.mp3)
               if (audio != null && audio.isNotEmpty) {
@@ -76,14 +102,42 @@ class MediaService {
     if (changed) await AppDb.instance.saveWordMedia(w);
   }
 
-  /// Phát âm một từ: ưu tiên file âm thanh người thật, không có thì dùng TTS.
+  /// File âm thanh của từ, tải một lần rồi lưu trong máy.
+  Future<File?> _audioFile(Word w) async {
+    final url = w.audioUrl;
+    if (url == null || url.isEmpty) return null;
+    try {
+      final dir = Directory('${(await getApplicationCacheDirectory()).path}/audio');
+      final f = File('${dir.path}/${w.id}.mp3');
+      if (await f.exists() && await f.length() > 1000) return f;
+      final r = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 6));
+      if (r.statusCode != 200 || r.bodyBytes.length < 1000) return null;
+      await dir.create(recursive: true);
+      await f.writeAsBytes(r.bodyBytes, flush: true);
+      return f;
+    } catch (e) {
+      debugPrint('Không tải được audio ${w.word}: $e');
+      return null;
+    }
+  }
+
+  /// Phát âm một từ: ưu tiên giọng người thật (file lưu trong máy),
+  /// lỗi hoặc không có thì dùng giọng máy đọc. Lần nào bấm cũng có tiếng.
   Future<void> playWord(Word w) async {
-    if (w.audioUrl != null && w.audioUrl!.isNotEmpty) {
+    await init();
+    final file = await _audioFile(w);
+    if (file != null) {
       try {
-        await _player.play(UrlSource(w.audioUrl!));
+        if (_ttsSpeaking) await tts.stop();
+        await _player.stop();
+        await _player.play(DeviceFileSource(file.path)).timeout(const Duration(seconds: 3));
         return;
       } catch (e) {
-        debugPrint('Không phát được audio, dùng TTS: $e');
+        debugPrint('Không phát được audio, dùng giọng máy: $e');
+        // File hỏng thì xoá để lần sau tải lại.
+        try {
+          await file.delete();
+        } catch (_) {}
       }
     }
     await speak(w.word);
@@ -91,12 +145,15 @@ class MediaService {
 
   /// Đọc to [text]. Không chờ đọc xong, để giao diện không bị khựng.
   Future<void> speak(String text) async {
-    await tts.stop();
-    unawaited(tts.speak(text));
+    await init();
+    await _player.stop();
+    unawaited(tts.speak(text).catchError((Object e) {
+      debugPrint('TTS lỗi: $e');
+    }));
   }
 
   Future<void> stop() async {
-    await tts.stop();
+    if (_ttsSpeaking) await tts.stop();
     await _player.stop();
   }
 }

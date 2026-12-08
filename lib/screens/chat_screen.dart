@@ -168,7 +168,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       ? _ErrorBubble(error: _error!, onRetry: _retry)
                       : const _TypingBubble();
                 }
-                return _Bubble(
+                return ChatBubble(
                   message: _messages[i],
                   color: sc.color,
                   showCorrection: _showCorrections,
@@ -232,11 +232,11 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 }
 
-class _Bubble extends StatelessWidget {
+class ChatBubble extends StatelessWidget {
   final ChatMessage message;
   final Color color;
   final bool showCorrection;
-  const _Bubble({required this.message, required this.color, required this.showCorrection});
+  const ChatBubble({super.key, required this.message, required this.color, required this.showCorrection});
 
   @override
   Widget build(BuildContext context) {

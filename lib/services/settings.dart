@@ -52,6 +52,15 @@ class Settings {
       _p.getString('geminiModel') ?? GeminiService.defaultModel;
   Future<void> setGeminiModel(String v) => _p.setString('geminiModel', v.trim());
 
+  /// Chế độ nói với AI: 'live' (nói trực tiếp) hoặc 'push' (bấm nói rồi gửi).
+  String get chatMode => _p.getString('chatMode') ?? 'live';
+  Future<void> setChatMode(String v) => _p.setString('chatMode', v);
+  bool get liveAllowInterrupt => _p.getBool('liveAllowInterrupt') ?? false;
+  Future<void> setLiveAllowInterrupt(bool v) => _p.setBool('liveAllowInterrupt', v);
+
+  String get liveModel => _p.getString('liveModel') ?? '';
+  Future<void> setLiveModel(String v) => _p.setString('liveModel', v.trim());
+
   Future<String?> geminiKey() => _read('geminiKey');
   Future<void> setGeminiKey(String v) => _write('geminiKey', v.trim());
   Future<String?> pixabayKey() => _read('pixabayKey');

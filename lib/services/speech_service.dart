@@ -30,7 +30,7 @@ class SpeechService {
         listenMode: ListenMode.dictation,
         localeId: 'en_US',
         listenFor: const Duration(seconds: 30),
-        pauseFor: const Duration(seconds: 3),
+        pauseFor: const Duration(seconds: 5),
       ),
     );
     return true;

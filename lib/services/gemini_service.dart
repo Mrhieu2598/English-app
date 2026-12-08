@@ -143,6 +143,89 @@ Rules:
     return ChatMessage('ai', j['reply'] as String, corr.isEmpty ? null : corr);
   }
 
+  /// Nghe bản ghi âm người học đọc [word] và chấm phát âm.
+  /// Trả về {heard, correct, score (0-10), tip (tiếng Việt)}.
+  Future<Map<String, dynamic>> checkPronunciation({
+    required String word,
+    required Uint8List wav,
+  }) {
+    return _generateJson(
+      system: '''
+You are an English pronunciation coach for a Vietnamese beginner.
+The learner tried to say the English word "$word". Listen to the audio.
+- "heard": the word(s) you actually heard, in English letters.
+- "correct": true if a native listener would understand it as "$word".
+- "score": 0-10 for pronunciation quality (stress, final consonants, vowels).
+- "tip": one short, concrete tip in Vietnamese (max 25 words), e.g. which sound to fix.
+If the audio is silent or unclear, heard = "", correct = false, score = 0.''',
+      temperature: 0.1,
+      contents: [
+        {
+          'role': 'user',
+          'parts': [
+            {
+              'inlineData': {'mimeType': 'audio/wav', 'data': base64Encode(wav)}
+            },
+            {'text': 'Target word: $word'}
+          ]
+        }
+      ],
+      schema: {
+        'type': 'OBJECT',
+        'properties': {
+          'heard': {'type': 'STRING'},
+          'correct': {'type': 'BOOLEAN'},
+          'score': {'type': 'INTEGER'},
+          'tip': {'type': 'STRING'},
+        },
+        'required': ['heard', 'correct', 'score', 'tip'],
+      },
+    );
+  }
+
+  /// Nhận xét cả buổi nói chuyện live: các câu sai và cách nói đúng.
+  Future<Map<String, dynamic>> reviewConversation(List<ChatMessage> transcript) {
+    final text = transcript
+        .map((m) => '${m.role == 'user' ? 'Learner' : 'AI'}: ${m.text}')
+        .join('\n');
+    return _generateJson(
+      system: '''
+You review a spoken English conversation of a Vietnamese learner (A2 level).
+The transcript was produced by speech recognition, so ignore punctuation and
+capitalisation. List up to 6 of the learner's most useful mistakes.
+For each item: "said" (what the learner said), "better" (natural correct English),
+"why" (short explanation in Vietnamese). Then "summary": 1-2 encouraging sentences in Vietnamese.''',
+      temperature: 0.2,
+      contents: [
+        {
+          'role': 'user',
+          'parts': [
+            {'text': text}
+          ]
+        }
+      ],
+      schema: {
+        'type': 'OBJECT',
+        'properties': {
+          'items': {
+            'type': 'ARRAY',
+            'items': {
+              'type': 'OBJECT',
+              'properties': {
+                'said': {'type': 'STRING'},
+                'better': {'type': 'STRING'},
+                'why': {'type': 'STRING'},
+              },
+              'required': ['said', 'better', 'why'],
+            }
+          },
+          'summary': {'type': 'STRING'},
+        },
+        'required': ['items', 'summary'],
+      },
+    );
+  }
+
   /// Chấm bài viết tự do. Trả về điểm 0-10, nhận xét, lỗi và bài sửa.
   Future<Map<String, dynamic>> gradeWriting({
     required String task,

@@ -61,6 +61,15 @@ void main() {
 
     // Nói với AI (không có key -> phải hiện lỗi rõ ràng, không treo)
     await tap(tester, find.text('Nói'));
+    // Mặc định: chế độ nói live
+    await tap(tester, find.byKey(const Key('scenario-0')));
+    await settle(tester, 3);
+    expect(find.textContaining('API key'), findsOneWidget);
+    expect(find.byKey(const Key('live-start')), findsOneWidget);
+    await tester.pageBack();
+    await settle(tester);
+    // Chế độ bấm để nói
+    await tap(tester, find.text('Bấm để nói'));
     await tap(tester, find.byKey(const Key('scenario-0')));
     await settle(tester, 3);
     expect(find.textContaining('API key'), findsOneWidget);

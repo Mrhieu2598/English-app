@@ -1,10 +1,15 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:english_app/models.dart';
 import 'package:english_app/services/db.dart';
 import 'package:english_app/services/gemini_service.dart';
+import 'package:english_app/services/live_service.dart';
 import 'package:english_app/services/media_service.dart';
 import 'package:english_app/services/reminder_service.dart';
 import 'package:english_app/services/settings.dart';
 import 'package:english_app/services/speech_service.dart';
+import 'package:english_app/services/voice_recorder.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -92,12 +97,83 @@ class FakeGemini extends GeminiService {
         'errors': ['Thiếu mạo từ "a"'],
         'corrected': answer,
       };
+
+  final pronounced = <String>[];
+  @override
+  Future<Map<String, dynamic>> checkPronunciation({
+    required String word,
+    required Uint8List wav,
+  }) async {
+    pronounced.add(word);
+    return {'heard': 'ofis', 'correct': false, 'score': 6, 'tip': 'Nhấn âm đầu: OF-fice.'};
+  }
+
+  List<ChatMessage>? reviewed;
+  @override
+  Future<Map<String, dynamic>> reviewConversation(List<ChatMessage> transcript) async {
+    reviewed = List.of(transcript);
+    return {
+      'summary': 'Bạn nói khá tốt.',
+      'items': [
+        {'said': 'I from Hanoi', 'better': 'I am from Hanoi.', 'why': 'Thiếu động từ "am".'}
+      ],
+    };
+  }
+}
+
+/// Phiên live giả: test tự đẩy chữ và trạng thái.
+class FakeLiveSession extends LiveSession {
+  final ctrl = StreamController<LiveText>.broadcast();
+  String? prompt;
+  bool stopped = false;
+  String? failWith;
+  @override
+  Stream<LiveText> get texts => ctrl.stream;
+  @override
+  Future<void> start({required String systemPrompt}) async {
+    prompt = systemPrompt;
+    if (failWith != null) {
+      error = failWith;
+      state.value = LiveState.error;
+      return;
+    }
+    state.value = LiveState.listening;
+  }
+
+  void say(String role, String text, {bool append = false}) =>
+      ctrl.add(LiveText(role, text, append));
+
+  @override
+  Future<void> stop() async {
+    stopped = true;
+    if (state.value != LiveState.error) state.value = LiveState.ended;
+  }
+
+  @override
+  Future<void> dispose() => stop();
+}
+
+class FakeRecorder extends VoiceRecorder {
+  int started = 0;
+  @override
+  Future<bool> start() async {
+    started++;
+    return true;
+  }
+
+  @override
+  Future<Uint8List?> stop() async => Uint8List(4000);
+  @override
+  Future<void> cancel() async {}
 }
 
 late FakeMedia media;
 late FakeSpeech speech;
 late FakeReminder reminder;
 late FakeGemini gemini;
+late FakeRecorder recorder;
+FakeLiveSession? lastLive;
+String? liveFailWith;
 
 /// Khởi tạo app với dữ liệu sạch và các dịch vụ giả.
 Future<void> setUpApp() async {
@@ -113,6 +189,12 @@ Future<void> setUpApp() async {
   SpeechService.instance = speech = FakeSpeech();
   ReminderService.instance = reminder = FakeReminder();
   GeminiService.instance = gemini = FakeGemini();
+  VoiceRecorder.instance = recorder = FakeRecorder();
+  lastLive = null;
+  liveFailWith = null;
+  LiveSession.create = () => lastLive = FakeLiveSession()..failWith = liveFailWith;
+  // Mặc định test dùng chế độ bấm-để-nói; test live tự đổi sang 'live'.
+  await Settings.instance.setChatMode('push');
 }
 
 Future<void> tearDownApp() => AppDb.instance.close();
