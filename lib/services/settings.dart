@@ -82,6 +82,17 @@ class Settings {
     levelVersion.value++;
   }
 
+  /// Kỷ lục từng game và trạng thái game hằng ngày.
+  int bestScore(String game) => _p.getInt('best-$game') ?? 0;
+  Future<bool> saveScore(String game, int score) async {
+    if (score <= bestScore(game)) return false;
+    await _p.setInt('best-$game', score);
+    return true;
+  }
+
+  List<String> dailyGuesses(String day) => _p.getStringList('daily-$day') ?? const [];
+  Future<void> setDailyGuesses(String day, List<String> g) => _p.setStringList('daily-$day', g);
+
   Future<String?> geminiKey() => _read('geminiKey');
   Future<void> setGeminiKey(String v) => _write('geminiKey', v.trim());
   Future<String?> pixabayKey() => _read('pixabayKey');

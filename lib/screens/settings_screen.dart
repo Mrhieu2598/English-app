@@ -6,6 +6,7 @@ import '../services/gemini_service.dart';
 import '../services/reminder_service.dart';
 import '../services/settings.dart';
 import '../services/level.dart';
+import '../services/widget_service.dart';
 import '../theme.dart';
 import 'level_screen.dart';
 import 'roadmap_screen.dart';
@@ -116,6 +117,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
             ],
           ),
+          _Section(children: [
+            ListTile(
+              key: const Key('set-widget'),
+              leading: const IconBubble(icon: Icons.widgets_rounded, color: AppColors.orange),
+              title: const Text('Thêm widget ra màn hình chính'),
+              subtitle: const Text('Từ của ngày, chuỗi ngày học, nút nghe'),
+              trailing: const Icon(Icons.add_rounded),
+              onTap: () async {
+                await WidgetService.instance.update();
+                final ok = await WidgetService.instance.requestPin();
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text(ok
+                        ? 'Chọn "Thêm" trên hộp thoại để đặt widget.'
+                        : 'Máy không hỗ trợ tự thêm. Giữ tay lên màn hình chính → Widget → Học tiếng Anh.')));
+              },
+            ),
+          ]),
           const _Header('⏰ Nhắc giờ học'),
           _Section(
             children: [

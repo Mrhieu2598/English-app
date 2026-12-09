@@ -11,6 +11,7 @@ import 'package:english_app/services/reminder_service.dart';
 import 'package:english_app/services/settings.dart';
 import 'package:english_app/services/speech_service.dart';
 import 'package:english_app/services/voice_recorder.dart';
+import 'package:english_app/services/widget_service.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -225,6 +226,20 @@ class FakeLiveSession extends LiveSession {
   Future<void> dispose() => stop();
 }
 
+class FakeWidget extends WidgetService {
+  int updates = 0;
+  int pins = 0;
+  @override
+  Future<void> update() async => updates++;
+  @override
+  Future<void> listen(void Function(String word) onSpeak) async {}
+  @override
+  Future<bool> requestPin() async {
+    pins++;
+    return true;
+  }
+}
+
 class FakeRecorder extends VoiceRecorder {
   int started = 0;
   @override
@@ -244,6 +259,7 @@ late FakeSpeech speech;
 late FakeReminder reminder;
 late FakeGemini gemini;
 late FakeRecorder recorder;
+late FakeWidget homeWidget;
 FakeLiveSession? lastLive;
 String? liveFailWith;
 
@@ -262,6 +278,7 @@ Future<void> setUpApp() async {
   ReminderService.instance = reminder = FakeReminder();
   GeminiService.instance = gemini = FakeGemini();
   VoiceRecorder.instance = recorder = FakeRecorder();
+  WidgetService.instance = homeWidget = FakeWidget();
   lastLive = null;
   liveFailWith = null;
   LiveSession.create = () => lastLive = FakeLiveSession()..failWith = liveFailWith;

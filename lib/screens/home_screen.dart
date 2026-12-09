@@ -2,8 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/db.dart';
 import '../services/settings.dart';
+import '../services/widget_service.dart';
 import '../theme.dart';
 import 'confirm_screen.dart';
+import 'games/games_screen.dart';
 import 'learn_screen.dart';
 import 'level_screen.dart';
 import 'roadmap_screen.dart';
@@ -59,6 +61,7 @@ class HomeScreenState extends State<HomeScreen> {
       _confirmed = confirmed;
       _loaded = true;
     });
+    WidgetService.instance.update(); // giữ widget màn hình chính luôn mới
   }
 
   Future<void> _open(Widget page) async {
@@ -295,6 +298,31 @@ class HomeScreenState extends State<HomeScreen> {
                         onTap: () => widget.onGoTab(3),
                       ),
                     ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              GradientCard(
+                key: const Key('home-games'),
+                gradient: const LinearGradient(colors: [AppColors.violet, AppColors.pink, AppColors.orange]),
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+                onTap: () => _open(const GamesScreen()),
+                child: const Row(
+                  children: [
+                    Text('🎮', style: TextStyle(fontSize: 36)),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Trò chơi',
+                              style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800)),
+                          Text('Từ bí ẩn hôm nay · Ghép nghĩa nhanh · Nghe ghép chữ · Xếp câu',
+                              style: TextStyle(color: Colors.white)),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.chevron_right_rounded, color: Colors.white, size: 30),
                   ],
                 ),
               ),

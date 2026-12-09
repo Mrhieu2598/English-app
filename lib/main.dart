@@ -12,6 +12,7 @@ import 'services/db.dart';
 import 'services/media_service.dart';
 import 'services/reminder_service.dart';
 import 'services/settings.dart';
+import 'services/widget_service.dart';
 import 'theme.dart';
 
 final navigatorKey = GlobalKey<NavigatorState>();
@@ -36,6 +37,7 @@ Future<void> main() async {
   // Phần còn lại chạy nền sau khi app đã hiện lên.
   unawaited(MediaService.instance.init());
   unawaited(ReminderService.instance.reschedule());
+  unawaited(WidgetService.instance.update());
 }
 
 class EnglishApp extends StatelessWidget {
@@ -72,6 +74,8 @@ class HomeShellState extends State<HomeShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (_askedPermissions) return;
       _askedPermissions = true;
+      // Bấm nút "Nghe" trên widget: mở app và đọc từ đó.
+      unawaited(WidgetService.instance.listen((w) => MediaService.instance.speak(w)));
       await ReminderService.instance.requestPermissions();
       unawaited(ReminderService.instance.reschedule());
     });

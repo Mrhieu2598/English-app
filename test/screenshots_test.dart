@@ -7,6 +7,11 @@ import 'dart:math';
 import 'package:english_app/main.dart';
 import 'package:english_app/screens/listening_test_screen.dart';
 import 'package:english_app/screens/essay_screen.dart';
+import 'package:english_app/screens/games/daily_word_game.dart';
+import 'package:english_app/screens/games/games_screen.dart';
+import 'package:english_app/screens/games/listen_spell_game.dart';
+import 'package:english_app/screens/games/sentence_game.dart';
+import 'package:english_app/screens/games/speed_match_game.dart';
 import 'package:english_app/screens/level_screen.dart';
 import 'package:english_app/screens/passage_screen.dart';
 import 'package:english_app/screens/roadmap_screen.dart';
@@ -123,6 +128,44 @@ void main() {
     // Trang chủ có lộ trình
     await tester.pumpWidget(const EnglishApp(openConfirm: false));
     await shot(tester, '1b-trang-chu-lo-trinh');
+  });
+
+  testWidgets('chụp màn hình trò chơi', skip: _skip, (tester) async {
+    usePhoneSize(tester);
+    Future<void> show(Widget w) async {
+      await tester.pumpWidget(MaterialApp(
+          theme: buildTheme(), debugShowCheckedModeBanner: false, home: w));
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    await show(const GamesScreen());
+    await shot(tester, '14-tro-choi');
+    await show(SpeedMatchGame(random: Random(4)));
+    await tester.tap(find.byKey(const Key('sm-opt-0')));
+    await tester.pump(const Duration(milliseconds: 100));
+    await expectLater(find.byType(MaterialApp).first, matchesGoldenFile('../screenshots/15-ghep-nghia.png'));
+    await tester.pump(const Duration(seconds: 2));
+    await show(ListenSpellGame(random: Random(4)));
+    await tester.tap(find.byKey(const Key('ls-tile-0')));
+    await tester.tap(find.byKey(const Key('ls-tile-1')));
+    await tester.pump();
+    await expectLater(find.byType(MaterialApp).first, matchesGoldenFile('../screenshots/16-nghe-ghep-chu.png'));
+    await show(SentenceGame(random: Random(4)));
+    await tester.tap(find.byKey(const Key('sg-tile-0')));
+    await tester.tap(find.byKey(const Key('sg-tile-1')));
+    await tester.pump();
+    await expectLater(find.byType(MaterialApp).first, matchesGoldenFile('../screenshots/17-xep-cau.png'));
+    await show(DailyWordGame(today: DateTime(2026, 12, 9)));
+    for (final g in ['bell', 'hill']) {
+      for (final c in g.split('')) {
+        await tester.tap(find.byKey(Key('dw-key-$c')));
+        await tester.pump();
+      }
+      await tester.tap(find.byKey(const Key('dw-enter')));
+      await tester.pump();
+    }
+    await tester.pump(const Duration(milliseconds: 300));
+    await expectLater(find.byType(MaterialApp).first, matchesGoldenFile('../screenshots/18-tu-bi-an.png'));
   });
 }
 

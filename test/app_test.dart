@@ -481,4 +481,12 @@ void main() {
     await tapAndSettle(tester, find.text('Trang chủ'));
     expect(find.text('Học tiếng Anh mỗi ngày'), findsOneWidget);
   });
+
+  testWidgets('Cài đặt: nút thêm widget ra màn hình chính', (tester) async {
+    await pumpApp(tester);
+    await tapAndSettle(tester, find.text('Cài đặt').last);
+    await tapAndSettle(tester, find.byKey(const Key('set-widget')));
+    expect(homeWidget.pins, 1);
+    expect(find.textContaining('widget'), findsWidgets);
+  });
 }

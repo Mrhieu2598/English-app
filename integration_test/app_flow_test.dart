@@ -3,7 +3,9 @@
 import 'package:english_app/main.dart' as app;
 import 'package:english_app/services/db.dart';
 import 'package:english_app/services/reminder_service.dart';
+import 'package:english_app/services/widget_service.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:home_widget/home_widget.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -121,6 +123,26 @@ void main() {
     await tester.pageBack();
     await settle(tester);
     expect(find.byKey(const Key('home-roadmap')), findsOneWidget);
+
+    // Widget màn hình chính: dữ liệu được lưu cho widget Android
+    await WidgetService.instance.update();
+    expect(await HomeWidget.getWidgetData<String>('wotd_last'), isNotNull);
+    expect(await HomeWidget.getWidgetData<String>('streak'), isNotNull);
+
+    // Trò chơi
+    await tap(tester, find.byKey(const Key('home-games')));
+    await tap(tester, find.byKey(const Key('game-daily-word')));
+    await tap(tester, find.byKey(const Key('dw-key-a')));
+    await tap(tester, find.byKey(const Key('dw-enter')));
+    expect(find.byKey(const Key('dw-msg')), findsOneWidget);
+    await tester.pageBack();
+    await settle(tester);
+    await tap(tester, find.byKey(const Key('game-sentence')));
+    expect(find.byKey(const Key('sg-clue')), findsOneWidget);
+    await tester.pageBack();
+    await settle(tester);
+    await tester.pageBack();
+    await settle(tester);
 
     // Cài đặt
     await tap(tester, find.text('Cài đặt'));

@@ -97,6 +97,11 @@ class AppDb {
   Future<int> countNew() => _count(
       'SELECT COUNT(*) FROM words w LEFT JOIN user_words u ON u.word_id = w.id WHERE u.word_id IS NULL');
 
+  Future<List<Word>> allWords() async {
+    final rows = await _db.rawQuery('$_select ORDER BY w.id');
+    return rows.map(Word.fromRow).toList();
+  }
+
   Future<List<Word>> learnedWords() async {
     final rows = await _db.rawQuery('$_select WHERE u.word_id IS NOT NULL');
     return rows.map(Word.fromRow).toList();
