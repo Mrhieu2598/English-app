@@ -182,15 +182,46 @@ class FakeGemini extends GeminiService {
   }
 
   List<ChatMessage>? reviewed;
+  String? reviewMission;
   @override
-  Future<Map<String, dynamic>> reviewConversation(List<ChatMessage> transcript) async {
+  Future<Map<String, dynamic>> reviewConversation(List<ChatMessage> transcript, {String? mission}) async {
     reviewed = List.of(transcript);
+    reviewMission = mission;
     return {
       'summary': 'Bạn nói khá tốt.',
       'items': [
         {'said': 'I from Hanoi', 'better': 'I am from Hanoi.', 'why': 'Thiếu động từ "am".'}
       ],
+      'scores': {'fluency': 7, 'grammar': 6, 'vocabulary': 7, 'task': 8},
+      'phrases': [
+        {'en': 'Nice to meet you.', 'vi': 'Rất vui được gặp bạn.'}
+      ],
     };
+  }
+
+  final shadowed = <String>[];
+  int shadowAccuracy = 60;
+  @override
+  Future<Map<String, dynamic>> gradeShadowing({required String sentence, required Uint8List wav}) async {
+    shadowed.add(sentence);
+    final words = sentence.split(' ');
+    return {
+      'heard': words.skip(1).join(' '),
+      'accuracy': shadowAccuracy,
+      'fluency': 7,
+      'intonation': 6,
+      'speed': 'slow',
+      'missed': [words.first],
+      'tip': 'Nhấn mạnh từ đầu câu.',
+    };
+  }
+
+  int toeicSets = 0;
+  @override
+  Future<List<ToeicItem>> makeToeicSet({required Level level, required List<String> learnedWords}) async {
+    if (fail) throw GeminiException('Gemini API key không đúng.');
+    toeicSets++;
+    return ToeicItem.listFromJson(fakeToeicJson());
   }
 }
 
@@ -294,3 +325,24 @@ void usePhoneSize(WidgetTester tester) {
   tester.view.devicePixelRatio = 2.75;
   addTearDown(tester.view.reset);
 }
+
+/// Đề TOEIC mini giả: 10 câu Part 1-7, đáp án đúng luôn là [answer].
+List<dynamic> fakeToeicJson({int answer = 1}) => [
+      for (final p in [1, 2, 2, 3, 4, 5, 5, 6, 7, 7])
+        {
+          'part': p,
+          'scene': p == 1 ? '👩‍💼💻 - Một người phụ nữ trong văn phòng' : '',
+          'audio': p == 2
+              ? 'Where is the meeting room?'
+              : p == 3
+                  ? 'Man: Is the report ready?\nWoman: Yes, I sent it this morning.'
+                  : p == 4
+                      ? 'Attention please. The store will close in ten minutes.'
+                      : '',
+          'passage': p == 6 ? 'Dear staff, the office will be _____ on Monday.' : p == 7 ? 'SALE! 50% off all shoes this weekend.' : '',
+          'question': p == 5 ? 'She _____ to work by bus every day. (part $p)' : 'Question of part $p?',
+          'options': p == 2 ? ['A $p', 'B $p', 'C $p'] : ['A $p', 'B $p', 'C $p', 'D $p'],
+          'answer': answer,
+          'explainVi': 'Giải thích part $p.',
+        }
+    ];

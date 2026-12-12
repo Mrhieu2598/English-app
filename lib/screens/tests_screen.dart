@@ -6,6 +6,8 @@ import '../services/settings.dart';
 import '../theme.dart';
 import 'essay_screen.dart';
 import 'listening_test_screen.dart';
+import 'mistakes_screen.dart';
+import 'toeic_mini_screen.dart';
 import 'passage_screen.dart';
 import 'writing_test_screen.dart';
 
@@ -57,6 +59,24 @@ class TestsScreen extends StatelessWidget {
           Text(
             'Bài đoạn văn do AI soạn theo trình độ ${level.cefr} của bạn, mỗi lần một bài mới.',
             style: const TextStyle(color: Colors.black54, fontSize: 15),
+          ),
+          const _SectionTitle('🏆', 'Luyện đề'),
+          _TestCard(
+            key: const Key('test-toeic'),
+            gradient: const LinearGradient(colors: [Color(0xFF0EA5E9), AppColors.violet]),
+            emoji: '📝',
+            title: 'TOEIC mini hôm nay',
+            lines: const ['10 câu đủ Part 1 đến Part 7', 'Chấm ngay, có giải thích tiếng Việt'],
+            onTap: () => _push(context, const ToeicMiniScreen()),
+          ),
+          const SizedBox(height: 12),
+          _TestCard(
+            key: const Key('test-mistakes'),
+            gradient: const LinearGradient(colors: [AppColors.red, AppColors.orange]),
+            emoji: '🩹',
+            title: 'Sổ lỗi sai',
+            lines: const ['Ôn lại từ và câu bạn từng làm sai'],
+            onTap: () => _push(context, const MistakesScreen()),
           ),
           const _SectionTitle('🎧', 'Listening'),
           _TestCard(

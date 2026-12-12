@@ -9,7 +9,13 @@ import 'games/games_screen.dart';
 import 'learn_screen.dart';
 import 'level_screen.dart';
 import 'roadmap_screen.dart';
+import 'scenarios_screen.dart';
 import '../services/level.dart';
+import '../services/progress.dart';
+import 'mistakes_screen.dart';
+import 'progress_screen.dart';
+import 'shadowing_screen.dart';
+import 'toeic_mini_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final void Function(int tab) onGoTab;
@@ -23,6 +29,9 @@ class HomeScreenState extends State<HomeScreen> {
   int _due = 0;
   int _learned = 0;
   int _newLeft = 0;
+  int _dueTomorrow = 0;
+  int _mistakes = 0;
+  List<WeeklyGoal> _goals = [];
   bool _confirmed = true;
   bool _loaded = false;
 
@@ -52,8 +61,17 @@ class HomeScreenState extends State<HomeScreen> {
       db.countNew(),
     ]);
     final confirmed = await db.confirmedOn(DateTime.now());
+    await ActivityTracker.instance.flush();
+    final fresh = await Progress.check();
+    final goals = await Progress.weeklyGoals();
+    final dueT = await db.countDueTomorrow();
+    final mistakes = await db.countMistakes();
     if (!mounted) return;
+    showBadgeUnlocked(context, fresh);
     setState(() {
+      _goals = goals;
+      _dueTomorrow = dueT;
+      _mistakes = mistakes;
       _streak = results[0];
       _due = results[1];
       _learned = results[2];
@@ -265,7 +283,9 @@ class HomeScreenState extends State<HomeScreen> {
                         color: AppColors.green,
                         icon: Icons.replay_rounded,
                         title: 'Ôn tập',
-                        subtitle: '$_due từ đến hạn',
+                        subtitle: _due == 0 && _dueTomorrow > 0
+                            ? 'Mai ôn $_dueTomorrow từ'
+                            : '$_due từ đến hạn',
                         onTap: _review,
                       ),
                     ),
@@ -283,7 +303,7 @@ class HomeScreenState extends State<HomeScreen> {
                         color: AppColors.orange,
                         icon: Icons.mic_rounded,
                         title: 'Nói với AI',
-                        subtitle: '8 tình huống',
+                        subtitle: '${ScenariosScreen.scenarios.length} tình huống đóng vai',
                         onTap: () => widget.onGoTab(2),
                       ),
                     ),
@@ -326,6 +346,76 @@ class HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
               ),
+              const SizedBox(height: 24),
+              const Text(
+                'Luyện thêm',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 12),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: _ActionTile(
+                        key: const Key('tile-shadowing'),
+                        color: AppColors.teal,
+                        icon: Icons.record_voice_over_rounded,
+                        title: 'Shadowing',
+                        subtitle: 'Nghe rồi nói theo',
+                        onTap: () => _open(const ShadowingScreen()),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _ActionTile(
+                        key: const Key('tile-toeic'),
+                        color: const Color(0xFF0EA5E9),
+                        icon: Icons.assignment_rounded,
+                        title: 'TOEIC mini',
+                        subtitle: '10 câu Part 1-7',
+                        onTap: () => _open(const ToeicMiniScreen()),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: _ActionTile(
+                        key: const Key('tile-mistakes'),
+                        color: AppColors.red,
+                        icon: Icons.healing_rounded,
+                        title: 'Sổ lỗi sai',
+                        subtitle: _mistakes == 0 ? 'Chưa có lỗi' : '$_mistakes lỗi cần sửa',
+                        onTap: () => _open(const MistakesScreen()),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _ActionTile(
+                        key: const Key('tile-progress'),
+                        color: AppColors.violet,
+                        icon: Icons.insights_rounded,
+                        title: 'Tiến độ',
+                        subtitle: 'Biểu đồ · Huy hiệu',
+                        onTap: () => _open(const ProgressScreen()),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              if (_goals.isNotEmpty)
+                WeeklyGoalsCard(
+                  key: const Key('home-goals'),
+                  goals: _goals,
+                  onTap: () => _open(const ProgressScreen()),
+                ),
               const SizedBox(height: 16),
               Container(
                 padding: const EdgeInsets.all(16),

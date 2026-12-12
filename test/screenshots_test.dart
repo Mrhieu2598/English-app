@@ -15,6 +15,11 @@ import 'package:english_app/screens/games/speed_match_game.dart';
 import 'package:english_app/screens/level_screen.dart';
 import 'package:english_app/screens/passage_screen.dart';
 import 'package:english_app/screens/roadmap_screen.dart';
+import 'package:english_app/screens/learn_screen.dart';
+import 'package:english_app/screens/mistakes_screen.dart';
+import 'package:english_app/screens/progress_screen.dart';
+import 'package:english_app/screens/shadowing_screen.dart';
+import 'package:english_app/screens/toeic_mini_screen.dart';
 import 'package:english_app/services/db.dart';
 import 'package:english_app/services/settings.dart';
 import 'package:english_app/theme.dart';
@@ -166,6 +171,82 @@ void main() {
     }
     await tester.pump(const Duration(milliseconds: 300));
     await expectLater(find.byType(MaterialApp).first, matchesGoldenFile('../screenshots/18-tu-bi-an.png'));
+  });
+
+  testWidgets('chụp màn hình tính năng mới', skip: _skip, (tester) async {
+    usePhoneSize(tester);
+    Settings.fakeSecure!['geminiKey'] = 'k';
+    await Settings.instance.setLevel(350, 750);
+    Future<void> show(Widget w) async {
+      await tester.pumpWidget(MaterialApp(
+          theme: buildTheme(), debugShowCheckedModeBanner: false, home: w));
+      await tester.pumpAndSettle();
+    }
+
+    final db = AppDb.instance;
+    final ws = await db.newWords(30);
+    for (final w in ws) {
+      await db.recordAnswer(w, w.id % 5 != 0);
+    }
+    final now = DateTime.now();
+    for (var d = 0; d < 7; d++) {
+      final day = now.subtract(Duration(days: d));
+      await db.bumpStat('seconds', by: [1500, 2400, 900, 0, 3000, 1800, 2700][d] , day: day);
+      await db.bumpStat('new_words', by: [10, 8, 0, 0, 10, 6, 5][d], day: day);
+    }
+    await db.bumpStat('speaking');
+    await db.addWordMistake(ws[3], 'test');
+    await db.addWordMistake(ws[7], 'game');
+    await db.addSentenceMistake('I from Hanoi', 'I am from Hanoi.', 'roleplay', note: 'Thiếu động từ "am".');
+    await db.addSentenceMistake('my name is hieu', 'My name is Hieu.', 'chat', note: 'Viết hoa tên riêng.');
+
+    await tester.pumpWidget(const EnglishApp(openConfirm: false));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.byKey(const Key('home-goals')), 300,
+        scrollable: find.byType(Scrollable).first);
+    await shot(tester, '19-luyen-them');
+
+    await show(const ProgressScreen());
+    await tester.pump(const Duration(seconds: 5));
+    await shot(tester, '20-tien-do');
+    await tester.scrollUntilVisible(find.byKey(const Key('badges')), 300,
+        scrollable: find.byType(Scrollable).first);
+    await shot(tester, '21-huy-hieu');
+
+    await show(const MistakesScreen());
+    await shot(tester, '22-so-loi-sai');
+
+    final review = (await db.allWords()).where((w) => w.isLearned).take(5).toList();
+    await show(LearnScreen(title: 'Ôn tập', words: review));
+    await tap(tester, find.byKey(const Key('show-meaning')));
+    await shot(tester, '23-on-tap-4-muc');
+
+    await show(ShadowingScreen(sentences: ws.take(5).toList()));
+    await tap(tester, find.byKey(const Key('shadow-speak')));
+    await tap(tester, find.byKey(const Key('shadow-speak')));
+    await shot(tester, '24-shadowing');
+
+    await show(const ToeicMiniScreen());
+    await shot(tester, '25-toeic-part1');
+    for (var i = 0; i < 3; i++) {
+      await tap(tester, find.byKey(const Key('toeic-opt-1')));
+      await tap(tester, find.byKey(const Key('toeic-next')));
+    }
+    await tap(tester, find.byKey(const Key('toeic-opt-0')));
+    await shot(tester, '26-toeic-part3');
+
+    await tester.pumpWidget(const EnglishApp(openConfirm: false));
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Nói'));
+    await tester.scrollUntilVisible(find.byKey(const Key('scenario-2')), 300,
+        scrollable: find.byType(Scrollable).last);
+    await tap(tester, find.byKey(const Key('scenario-2')));
+    await tester.enterText(find.byKey(const Key('chat-input')), 'I want pho');
+    await tap(tester, find.byKey(const Key('chat-send')));
+    await tester.enterText(find.byKey(const Key('chat-input')), '');
+    await shot(tester, '27-dong-vai');
+    await tap(tester, find.byKey(const Key('chat-end')));
+    await shot(tester, '28-nhan-xet-dong-vai');
   });
 }
 

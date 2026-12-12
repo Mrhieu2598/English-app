@@ -4,13 +4,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models.dart';
 import '../services/db.dart';
-import '../services/gemini_service.dart';
 import '../services/level.dart';
 import '../services/live_service.dart';
 import '../services/media_service.dart';
 import '../services/settings.dart';
 import '../theme.dart';
 import 'chat_screen.dart';
+import 'review_sheet.dart';
 import 'scenarios_screen.dart';
 
 /// Nói chuyện live, rảnh tay với AI (Gemini Live API).
@@ -51,7 +51,7 @@ class _LiveChatScreenState extends State<LiveChatScreen> {
         .take(40);
     return '''
 You are a friendly English speaking partner for ${Level.current.aiDescription}.
-Role-play this situation: ${widget.scenario.prompt}
+Role-play this situation: ${widget.scenario.fullPrompt}
 Speak slowly and clearly, in short simple sentences (max 2 sentences per turn),
 then ask one question to keep the conversation going. Start by greeting the learner.
 When natural, reuse some words the learner studied: ${learned.join(', ')}.
@@ -106,24 +106,18 @@ Always speak English (never Vietnamese).''';
       Navigator.of(context).pop();
       return;
     }
+    await AppDb.instance.bumpStat('speaking');
+    if (!mounted) return;
     setState(() => _reviewing = true);
-    try {
-      final r = await GeminiService.instance.reviewConversation(_messages);
-      if (!mounted) return;
-      await showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        builder: (_) => _ReviewSheet(review: r),
-      );
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('$e')));
-      }
-    } finally {
-      if (mounted) setState(() => _reviewing = false);
-    }
+    await reviewConversationAndShow(
+      context,
+      messages: _messages,
+      scenario: widget.scenario,
+      onReviewed: () {
+        if (mounted) setState(() => _reviewing = false);
+      },
+    );
+    if (mounted) setState(() => _reviewing = false);
   }
 
   @override
@@ -171,28 +165,34 @@ Always speak English (never Vietnamese).''';
         children: [
           Expanded(
             child: _messages.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(32),
-                      child: Text(
-                        'Cứ nói tự nhiên như gọi điện. Lời của bạn và của AI sẽ hiện ở đây.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: Colors.black.withValues(alpha: 0.5),
-                          fontSize: 15,
+                ? ListView(
+                    padding: const EdgeInsets.all(14),
+                    children: [
+                      MissionCard(scenario: sc),
+                      Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Text(
+                          'Cứ nói tự nhiên như gọi điện. Lời của bạn và của AI sẽ hiện ở đây.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Colors.black.withValues(alpha: 0.5),
+                            fontSize: 15,
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                   )
                 : ListView.builder(
                     controller: _scroll,
                     padding: const EdgeInsets.all(14),
-                    itemCount: _messages.length,
-                    itemBuilder: (_, i) => ChatBubble(
-                      message: _messages[i],
-                      color: sc.color,
-                      showCorrection: false,
-                    ),
+                    itemCount: _messages.length + 1,
+                    itemBuilder: (_, j) => j == 0
+                        ? MissionCard(scenario: sc)
+                        : ChatBubble(
+                            message: _messages[j - 1],
+                            color: sc.color,
+                            showCorrection: false,
+                          ),
                   ),
           ),
           _ControlPanel(
@@ -395,85 +395,4 @@ class _PulseOrbState extends State<_PulseOrb>
       ),
     ),
   );
-}
-
-class _ReviewSheet extends StatelessWidget {
-  final Map<String, dynamic> review;
-  const _ReviewSheet({required this.review});
-
-  @override
-  Widget build(BuildContext context) {
-    final items = (review['items'] as List<dynamic>? ?? [])
-        .cast<Map<String, dynamic>>();
-    return DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.7,
-      maxChildSize: 0.95,
-      builder: (context, scroll) => ListView(
-        controller: scroll,
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-        children: [
-          const Text(
-            '📝 Nhận xét buổi nói',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '${review['summary'] ?? ''}',
-            style: const TextStyle(fontSize: 16),
-          ),
-          const SizedBox(height: 12),
-          if (items.isEmpty)
-            const ResultBanner(
-              ok: true,
-              text: 'Không có lỗi đáng kể. Giỏi lắm!',
-            ),
-          for (final it in items)
-            Card(
-              color: AppColors.background,
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '❌ ${it['said']}',
-                      style: const TextStyle(
-                        color: AppColors.red,
-                        fontSize: 15,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            '✅ ${it['better']}',
-                            style: const TextStyle(
-                              color: AppColors.green,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          color: AppColors.violet,
-                          icon: const Icon(Icons.volume_up_rounded),
-                          onPressed: () =>
-                              MediaService.instance.speak('${it['better']}'),
-                        ),
-                      ],
-                    ),
-                    Text(
-                      '${it['why']}',
-                      style: const TextStyle(color: Colors.black54),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
 }

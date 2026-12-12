@@ -76,7 +76,10 @@ class _ListeningTestScreenState extends State<ListeningTestScreen> {
       _picked = answer;
       if (ok) _score++;
     });
-    if (!ok) await AppDb.instance.recordAnswer(_w, false);
+    if (!ok) {
+      await AppDb.instance.recordAnswer(_w, false);
+      await AppDb.instance.addWordMistake(_w, 'test');
+    }
     if (_attemptId != null) {
       await AppDb.instance.saveTestItem(_attemptId!, _w.id,
           _isDictation[_i] ? 'dictation' : 'meaning', _w.word, answer, ok);

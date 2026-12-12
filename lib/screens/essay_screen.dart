@@ -84,6 +84,11 @@ class _EssayScreenState extends State<EssayScreen> {
         id,
         (r['score'] as num?)?.toInt() ?? 0,
       );
+      for (final e in (r['errors'] as List<dynamic>? ?? []).whereType<Map<String, dynamic>>()) {
+        await AppDb.instance.addSentenceMistake(
+            '${e['original'] ?? ''}', '${e['fix'] ?? ''}', 'test',
+            note: '${e['why'] ?? ''}');
+      }
       if (!mounted) return;
       setState(() => _result = r);
     } catch (e) {

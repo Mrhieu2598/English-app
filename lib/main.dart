@@ -10,6 +10,7 @@ import 'screens/tests_screen.dart';
 import 'screens/topics_screen.dart';
 import 'services/db.dart';
 import 'services/media_service.dart';
+import 'services/progress.dart';
 import 'services/reminder_service.dart';
 import 'services/settings.dart';
 import 'services/widget_service.dart';
@@ -62,7 +63,7 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => HomeShellState();
 }
 
-class HomeShellState extends State<HomeShell> {
+class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int _tab = 0;
   final _homeKey = GlobalKey<HomeScreenState>();
   final _topicsKey = GlobalKey<TopicsScreenState>();
@@ -71,6 +72,8 @@ class HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    ActivityTracker.instance.resume(); // đếm phút học
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (_askedPermissions) return;
       _askedPermissions = true;
@@ -79,6 +82,21 @@ class HomeShellState extends State<HomeShell> {
       await ReminderService.instance.requestPermissions();
       unawaited(ReminderService.instance.reschedule());
     });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ActivityTracker.instance.resume();
+    } else if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      ActivityTracker.instance.pause();
+    }
   }
 
   void goTab(int i) {

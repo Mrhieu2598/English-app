@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:english_app/services/db.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers.dart';
@@ -51,6 +54,21 @@ void main() {
     await db.confirmStudy();
     expect(await db.confirmedOn(DateTime.now()), isTrue);
     expect(await db.streak(), 1);
+  });
+
+  test('nâng cấp từ bản cũ (v1) giữ dữ liệu và thêm bảng mới', () async {
+    await AppDb.instance.close();
+    final path = '${Directory.systemTemp.createTempSync('db').path}/old.db';
+    final old = await openDatabase(path, version: 1, onCreate: (db, _) async {
+      await db.execute('CREATE TABLE user_words(word_id INTEGER PRIMARY KEY, status TEXT)');
+      await db.insert('user_words', {'word_id': 1, 'status': 'known'});
+    });
+    await old.close();
+    await AppDb.instance.open(path: path);
+    expect(await AppDb.instance.countKnown(), 1);
+    expect(await AppDb.instance.countMistakes(), 0);
+    await AppDb.instance.bumpStat('speaking');
+    expect(await AppDb.instance.totalStat('speaking'), 1);
   });
 
   test('tiến độ chủ đề đếm từ đã học', () async {

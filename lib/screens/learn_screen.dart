@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models.dart';
+
 import 'dart:async';
 
 import '../services/db.dart';
@@ -35,6 +36,9 @@ class _LearnScreenState extends State<LearnScreen> {
 
   Word get _w => widget.words[_i];
 
+  /// Từ đã học rồi: ôn 4 mức. Từ mới: chỉ "Chưa nhớ" / "Nhớ rồi".
+  bool get _reviewMode => _w.isLearned;
+
   @override
   void initState() {
     super.initState();
@@ -59,19 +63,24 @@ class _LearnScreenState extends State<LearnScreen> {
     MediaService.instance.playWord(w);
   }
 
-  Future<void> _answer(bool remembered) async {
+  Future<void> _answer(bool remembered) =>
+      _grade4(remembered ? AppDb.good : AppDb.again);
+
+  /// Ghi kết quả ôn 4 mức (Quên / Khó / Nhớ / Dễ).
+  Future<void> _grade4(int grade) async {
     if (_busy) return;
     _busy = true;
     try {
-      await AppDb.instance.recordAnswer(_w, remembered);
-      if (remembered) _remembered++;
+      await AppDb.instance.recordGrade(_w, grade);
+      if (grade != AppDb.again) _remembered++;
       if (_i + 1 >= widget.words.length) {
         if (!mounted) return;
         await showResultDialog(
           context,
           emoji: '🎉',
           title: 'Xong rồi!',
-          message: 'Bạn đã đi hết ${widget.words.length} từ, nhớ được $_remembered từ.',
+          message:
+              'Bạn đã đi hết ${widget.words.length} từ, nhớ được $_remembered từ.',
         );
         if (mounted) Navigator.of(context).pop();
         return;
@@ -99,8 +108,11 @@ class _LearnScreenState extends State<LearnScreen> {
     final ok = await VoiceRecorder.instance.start();
     if (!mounted) return;
     if (!ok) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Không bật được micro. Kiểm tra quyền micro của app.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Không bật được micro. Kiểm tra quyền micro của app.'),
+        ),
+      );
       return;
     }
     setState(() {
@@ -128,24 +140,29 @@ class _LearnScreenState extends State<LearnScreen> {
             'heard': '',
             'correct': false,
             'score': 0,
-            'tip': 'Không nghe thấy tiếng. Bấm lại rồi đọc to, rõ hơn nhé.'
+            'tip': 'Không nghe thấy tiếng. Bấm lại rồi đọc to, rõ hơn nhé.',
           };
         });
       }
       return;
     }
     try {
-      final g = await GeminiService.instance.checkPronunciation(word: w.word, wav: wav);
+      final g = await GeminiService.instance.checkPronunciation(
+        word: w.word,
+        wav: wav,
+      );
       if (!mounted || w != _w) return;
       setState(() => _grade = g);
     } catch (e) {
       if (!mounted || w != _w) return;
-      setState(() => _grade = {
-            'heard': '',
-            'correct': false,
-            'score': 0,
-            'tip': 'AI chưa chấm được ($e). Thử lại sau nhé.'
-          });
+      setState(
+        () => _grade = {
+          'heard': '',
+          'correct': false,
+          'score': 0,
+          'tip': 'AI chưa chấm được ($e). Thử lại sau nhé.',
+        },
+      );
     } finally {
       if (mounted) setState(() => _grading = false);
     }
@@ -157,17 +174,22 @@ class _LearnScreenState extends State<LearnScreen> {
       _listening = true;
       _heard = null;
     });
-    final ok = await SpeechService.instance.listen(onText: (text, isFinal) {
-      if (!mounted) return;
-      setState(() {
-        _heard = text;
-        if (isFinal) _listening = false;
-      });
-    });
+    final ok = await SpeechService.instance.listen(
+      onText: (text, isFinal) {
+        if (!mounted) return;
+        setState(() {
+          _heard = text;
+          if (isFinal) _listening = false;
+        });
+      },
+    );
     if (!ok && mounted) {
       setState(() => _listening = false);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Không bật được micro. Kiểm tra quyền micro của app.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Không bật được micro. Kiểm tra quyền micro của app.'),
+        ),
+      );
     }
   }
 
@@ -181,8 +203,11 @@ class _LearnScreenState extends State<LearnScreen> {
     }
     final w = _w;
     final style = TopicStyle.of(w.topic);
-    final heardOk = _heard != null &&
-        _heard!.toLowerCase().contains(w.word.toLowerCase().replaceAll('-', ' '));
+    final heardOk =
+        _heard != null &&
+        _heard!.toLowerCase().contains(
+          w.word.toLowerCase().replaceAll('-', ' '),
+        );
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.title),
@@ -190,8 +215,13 @@ class _LearnScreenState extends State<LearnScreen> {
           Center(
             child: Padding(
               padding: const EdgeInsets.only(right: 16),
-              child: Text('${_i + 1}/${widget.words.length}',
-                  style: TextStyle(fontWeight: FontWeight.w700, color: style.color)),
+              child: Text(
+                '${_i + 1}/${widget.words.length}',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: style.color,
+                ),
+              ),
             ),
           ),
         ],
@@ -199,7 +229,10 @@ class _LearnScreenState extends State<LearnScreen> {
           preferredSize: const Size.fromHeight(8),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: RoundProgress(value: (_i + 1) / widget.words.length, color: style.color),
+            child: RoundProgress(
+              value: (_i + 1) / widget.words.length,
+              color: style.color,
+            ),
           ),
         ),
       ),
@@ -215,8 +248,10 @@ class _LearnScreenState extends State<LearnScreen> {
                     transitionBuilder: (child, anim) => FadeTransition(
                       opacity: anim,
                       child: SlideTransition(
-                        position: Tween(begin: const Offset(0.15, 0), end: Offset.zero)
-                            .animate(anim),
+                        position: Tween(
+                          begin: const Offset(0.15, 0),
+                          end: Offset.zero,
+                        ).animate(anim),
                         child: child,
                       ),
                     ),
@@ -230,8 +265,9 @@ class _LearnScreenState extends State<LearnScreen> {
                   const SizedBox(height: 16),
                   AnimatedCrossFade(
                     duration: const Duration(milliseconds: 250),
-                    crossFadeState:
-                        _showMeaning ? CrossFadeState.showSecond : CrossFadeState.showFirst,
+                    crossFadeState: _showMeaning
+                        ? CrossFadeState.showSecond
+                        : CrossFadeState.showFirst,
                     firstChild: SizedBox(
                       width: double.infinity,
                       child: OutlinedButton.icon(
@@ -247,32 +283,45 @@ class _LearnScreenState extends State<LearnScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(w.meaningVi,
-                                style: TextStyle(
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.w800,
-                                    color: style.color)),
+                            Text(
+                              w.meaningVi,
+                              style: TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                                color: style.color,
+                              ),
+                            ),
                             const SizedBox(height: 10),
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      Text(w.exampleEn,
-                                          style: const TextStyle(
-                                              fontSize: 16, fontWeight: FontWeight.w600)),
+                                      Text(
+                                        w.exampleEn,
+                                        style: const TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
                                       const SizedBox(height: 2),
-                                      Text(w.exampleVi,
-                                          style: const TextStyle(color: Colors.black54)),
+                                      Text(
+                                        w.exampleVi,
+                                        style: const TextStyle(
+                                          color: Colors.black54,
+                                        ),
+                                      ),
                                     ],
                                   ),
                                 ),
                                 IconButton(
                                   color: style.color,
                                   icon: const Icon(Icons.volume_up_rounded),
-                                  onPressed: () => MediaService.instance.speak(w.exampleEn),
+                                  onPressed: () =>
+                                      MediaService.instance.speak(w.exampleEn),
                                 ),
                               ],
                             ),
@@ -287,21 +336,28 @@ class _LearnScreenState extends State<LearnScreen> {
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.orange,
-                        side: const BorderSide(color: AppColors.orange, width: 1.5),
+                        side: const BorderSide(
+                          color: AppColors.orange,
+                          width: 1.5,
+                        ),
                       ),
                       key: const Key('btn-pronounce'),
-                      icon: Icon(_recording
-                          ? Icons.stop_circle_rounded
-                          : (_listening || _grading)
-                              ? Icons.graphic_eq_rounded
-                              : Icons.mic_rounded),
-                      label: Text(_recording
-                          ? 'Đang ghi âm... bấm để dừng'
-                          : _grading
-                              ? 'AI đang chấm...'
-                              : _listening
-                                  ? 'Đang nghe...'
-                                  : 'Đọc thử'),
+                      icon: Icon(
+                        _recording
+                            ? Icons.stop_circle_rounded
+                            : (_listening || _grading)
+                            ? Icons.graphic_eq_rounded
+                            : Icons.mic_rounded,
+                      ),
+                      label: Text(
+                        _recording
+                            ? 'Đang ghi âm... bấm để dừng'
+                            : _grading
+                            ? 'AI đang chấm...'
+                            : _listening
+                            ? 'Đang nghe...'
+                            : 'Đọc thử',
+                      ),
                       onPressed: (_listening || _grading) ? null : _onPronounce,
                     ),
                   ),
@@ -314,7 +370,8 @@ class _LearnScreenState extends State<LearnScreen> {
                         if ((_grade!['heard'] ?? '').toString().isNotEmpty)
                           'AI nghe thành: "${_grade!['heard']}"',
                         'Điểm: ${_grade!['score'] ?? 0}/10',
-                        if ((_grade!['tip'] ?? '').toString().isNotEmpty) '${_grade!['tip']}',
+                        if ((_grade!['tip'] ?? '').toString().isNotEmpty)
+                          '${_grade!['tip']}',
                       ].join('\n'),
                     ),
                   ],
@@ -330,35 +387,42 @@ class _LearnScreenState extends State<LearnScreen> {
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.icon(
-                      key: const Key('btn-forgot'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.red.withValues(alpha: 0.12),
-                        foregroundColor: AppColors.red,
+            if (_reviewMode)
+              _GradeButtons(word: w, onGrade: _grade4)
+            else
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        key: const Key('btn-forgot'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.red.withValues(
+                            alpha: 0.12,
+                          ),
+                          foregroundColor: AppColors.red,
+                        ),
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () => _answer(false),
+                        label: const Text('Chưa nhớ'),
                       ),
-                      icon: const Icon(Icons.close_rounded),
-                      onPressed: () => _answer(false),
-                      label: const Text('Chưa nhớ'),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton.icon(
-                      key: const Key('btn-remember'),
-                      style: FilledButton.styleFrom(backgroundColor: AppColors.green),
-                      icon: const Icon(Icons.check_rounded),
-                      onPressed: () => _answer(true),
-                      label: const Text('Nhớ rồi'),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton.icon(
+                        key: const Key('btn-remember'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.green,
+                        ),
+                        icon: const Icon(Icons.check_rounded),
+                        onPressed: () => _answer(true),
+                        label: const Text('Nhớ rồi'),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
           ],
         ),
       ),
@@ -370,7 +434,12 @@ class _WordCard extends StatelessWidget {
   final Word word;
   final TopicStyle style;
   final VoidCallback onPlay;
-  const _WordCard({super.key, required this.word, required this.style, required this.onPlay});
+  const _WordCard({
+    super.key,
+    required this.word,
+    required this.style,
+    required this.onPlay,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -396,11 +465,12 @@ class _WordCard extends StatelessWidget {
                     width: 150,
                     height: 150,
                     fit: BoxFit.cover,
-                    frameBuilder: (context, child, frame, sync) => AnimatedOpacity(
-                      opacity: frame == null ? 0 : 1,
-                      duration: const Duration(milliseconds: 250),
-                      child: frame == null ? emoji : child,
-                    ),
+                    frameBuilder: (context, child, frame, sync) =>
+                        AnimatedOpacity(
+                          opacity: frame == null ? 0 : 1,
+                          duration: const Duration(milliseconds: 250),
+                          child: frame == null ? emoji : child,
+                        ),
                     errorBuilder: (context, error, stack) => emoji,
                   )
                 : emoji,
@@ -408,25 +478,41 @@ class _WordCard extends StatelessWidget {
           const SizedBox(height: 16),
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(w.word,
-                style: const TextStyle(
-                    fontSize: 40, fontWeight: FontWeight.w800, color: Colors.white)),
+            child: Text(
+              w.word,
+              style: const TextStyle(
+                fontSize: 40,
+                fontWeight: FontWeight.w800,
+                color: Colors.white,
+              ),
+            ),
           ),
           const SizedBox(height: 4),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if ((w.ipa ?? '').isNotEmpty)
-                Text(w.ipa!, style: const TextStyle(fontSize: 18, color: Colors.white)),
+                Text(
+                  w.ipa!,
+                  style: const TextStyle(fontSize: 18, color: Colors.white),
+                ),
               const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 3,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.25),
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: Text(w.pos,
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                child: Text(
+                  w.pos,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
             ],
           ),
@@ -445,4 +531,82 @@ class _WordCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Đổi số ngày ôn thành chữ ngắn: 10 phút, 3 ngày, 2 tháng.
+String intervalLabel(int days) {
+  if (days <= 0) return '10 phút';
+  if (days < 30) return '$days ngày';
+  if (days < 365) return '${(days / 30).round()} tháng';
+  return '${(days / 365).toStringAsFixed(1)} năm';
+}
+
+/// 4 nút ôn tập ngắt quãng. Dưới mỗi nút là lần ôn sau.
+class _GradeButtons extends StatelessWidget {
+  final Word word;
+  final void Function(int grade) onGrade;
+  const _GradeButtons({required this.word, required this.onGrade});
+
+  static const _grades = [
+    (AppDb.again, 'Quên', AppColors.red, 'btn-forgot'),
+    (AppDb.hard, 'Khó', AppColors.orange, 'btn-hard'),
+    (AppDb.good, 'Nhớ', AppColors.green, 'btn-remember'),
+    (AppDb.easy, 'Dễ', AppColors.blue, 'btn-easy'),
+  ];
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Text(
+          'Bạn nhớ từ này thế nào?',
+          style: TextStyle(color: Colors.black54),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            for (final (g, label, color, key) in _grades)
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: FilledButton(
+                    key: Key(key),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: color.withValues(
+                        alpha: g == AppDb.good ? 1 : 0.14,
+                      ),
+                      foregroundColor: g == AppDb.good ? Colors.white : color,
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 10,
+                        horizontal: 2,
+                      ),
+                    ),
+                    onPressed: () => onGrade(g),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          label,
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                        Text(
+                          intervalLabel(
+                            AppDb.nextInterval(word.intervalDays, g),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
 }

@@ -210,19 +210,23 @@ If the audio is silent or unclear, heard = "", correct = false, score = 0.''',
 
   /// Nhận xét cả buổi nói chuyện live: các câu sai và cách nói đúng.
   Future<Map<String, dynamic>> reviewConversation(
-    List<ChatMessage> transcript,
-  ) {
+    List<ChatMessage> transcript, {
+    String? mission,
+  }) {
     final text = transcript
         .map((m) => '${m.role == 'user' ? 'Learner' : 'AI'}: ${m.text}')
         .join('\n');
     return _generateJson(
       system:
           '''
-You review a spoken English conversation of ${Level.current.aiDescription}.
+You review a spoken English role-play conversation of ${Level.current.aiDescription}.
 The transcript was produced by speech recognition, so ignore punctuation and
 capitalisation. List up to 6 of the learner's most useful mistakes.
 For each item: "said" (what the learner said), "better" (natural correct English),
-"why" (short explanation in Vietnamese). Then "summary": 1-2 encouraging sentences in Vietnamese.''',
+"why" (short explanation in Vietnamese). Then "summary": 1-2 encouraging sentences in Vietnamese.
+"scores": 0-10 each for "fluency", "grammar", "vocabulary" and "task" (did the learner reach the goal
+of the role-play${mission == null ? '' : ': $mission'}).
+"phrases": 3 useful natural English phrases for this situation, each with "en" and "vi".''',
       temperature: 0.2,
       contents: [
         {
@@ -248,8 +252,29 @@ For each item: "said" (what the learner said), "better" (natural correct English
             },
           },
           'summary': {'type': 'STRING'},
+          'scores': {
+            'type': 'OBJECT',
+            'properties': {
+              'fluency': {'type': 'INTEGER'},
+              'grammar': {'type': 'INTEGER'},
+              'vocabulary': {'type': 'INTEGER'},
+              'task': {'type': 'INTEGER'},
+            },
+            'required': ['fluency', 'grammar', 'vocabulary', 'task'],
+          },
+          'phrases': {
+            'type': 'ARRAY',
+            'items': {
+              'type': 'OBJECT',
+              'properties': {
+                'en': {'type': 'STRING'},
+                'vi': {'type': 'STRING'},
+              },
+              'required': ['en', 'vi'],
+            },
+          },
         },
-        'required': ['items', 'summary'],
+        'required': ['items', 'summary', 'scores', 'phrases'],
       },
     );
   }
@@ -485,6 +510,197 @@ Grade the learner text for the task. Write all feedback in Vietnamese, except th
       },
     );
   }
+
+  /// Chấm một lần shadowing: người học nghe [sentence] rồi nói lại.
+  /// Trả về {heard, accuracy (0-100), fluency (0-10), intonation (0-10),
+  /// speed ('slow'|'ok'|'fast'), missed (từ đọc sai/thiếu), tip (tiếng Việt)}.
+  Future<Map<String, dynamic>> gradeShadowing({
+    required String sentence,
+    required Uint8List wav,
+  }) {
+    return _generateJson(
+      system:
+          '''
+You are an English speaking coach for ${Level.current.aiDescription} who is doing "shadowing":
+they heard the sentence "$sentence" and repeated it. Listen to the audio and judge it.
+- "heard": what you actually heard, in English.
+- "accuracy": 0-100, how many words were pronounced clearly and correctly.
+- "fluency": 0-10, smoothness without long pauses or restarts.
+- "intonation": 0-10, natural stress, rhythm and rising/falling tone compared with a native speaker.
+- "speed": "slow", "ok" or "fast" compared with natural speech.
+- "missed": words that were missing or mispronounced (from the target sentence).
+- "tip": one or two short, concrete tips in Vietnamese (max 35 words), e.g. which word to stress or link.
+If the audio is silent or unclear: heard = "", accuracy = 0, fluency = 0, intonation = 0.''',
+      temperature: 0.1,
+      contents: [
+        {
+          'role': 'user',
+          'parts': [
+            {
+              'inlineData': {'mimeType': 'audio/wav', 'data': base64Encode(wav)},
+            },
+            {'text': 'Target sentence: $sentence'},
+          ],
+        },
+      ],
+      schema: {
+        'type': 'OBJECT',
+        'properties': {
+          'heard': {'type': 'STRING'},
+          'accuracy': {'type': 'INTEGER'},
+          'fluency': {'type': 'INTEGER'},
+          'intonation': {'type': 'INTEGER'},
+          'speed': {'type': 'STRING'},
+          'missed': {
+            'type': 'ARRAY',
+            'items': {'type': 'STRING'},
+          },
+          'tip': {'type': 'STRING'},
+        },
+        'required': ['heard', 'accuracy', 'fluency', 'intonation', 'speed', 'missed', 'tip'],
+      },
+    );
+  }
+
+  /// Tạo một đề TOEIC mini 10 câu, đủ Part 1 đến Part 7.
+  Future<List<ToeicItem>> makeToeicSet({
+    required Level level,
+    required List<String> learnedWords,
+  }) async {
+    final j = await _generateJson(
+      system:
+          '''
+You write a mini TOEIC Listening & Reading practice set for ${level.aiDescription}
+(CEFR ${level.cefr}; keep language a little easier than the real test at A1-A2).
+Make exactly 10 items in this order of "part": 1, 2, 2, 3, 4, 5, 5, 6, 7, 7.
+All English must be natural and about everyday work or life. Vary topics and the answer index.
+Fields of each item:
+- "part": 1-7.
+- "scene": Part 1 only: 3-5 emoji that show the photo, then " - " and a short Vietnamese caption
+  that does NOT give away the answer wording (e.g. "👩‍💼💻☕ - Một người phụ nữ trong văn phòng"). Else "".
+- "audio": the English text the app reads aloud. Part 1: empty (options are read). Part 2: the question
+  or statement. Part 3: a conversation of 3-5 turns, each line starting "Man:" or "Woman:". Part 4: a short
+  talk of 40-70 words. Parts 5-7: empty.
+- "passage": Part 6: a short email or notice (40-70 words) with exactly one blank written "_____".
+  Part 7: a short text (50-90 words: ad, email, notice, chat). Else "".
+- "question": the question in English. Part 1: "Which statement best describes the picture?".
+  Part 2: "Choose the best response.". Part 5: the sentence with one blank "_____". Part 6: "Choose the best
+  word or phrase for the blank.".
+- "options": Part 2 has exactly 3 options; every other part has exactly 4. Part 1 options are short statements.
+- "answer": index of the correct option (0-based).
+- "explainVi": short Vietnamese explanation, quote the key words; give the Vietnamese meaning of the key phrase.
+When natural, use some of these words the learner studied: ${learnedWords.take(30).join(', ')}.''',
+      temperature: 1.0,
+      contents: [
+        {
+          'role': 'user',
+          'parts': [
+            {'text': 'Create a new mini TOEIC set.'},
+          ],
+        },
+      ],
+      schema: {
+        'type': 'OBJECT',
+        'properties': {
+          'items': {
+            'type': 'ARRAY',
+            'items': {
+              'type': 'OBJECT',
+              'properties': {
+                'part': {'type': 'INTEGER'},
+                'scene': {'type': 'STRING'},
+                'audio': {'type': 'STRING'},
+                'passage': {'type': 'STRING'},
+                'question': {'type': 'STRING'},
+                'options': {
+                  'type': 'ARRAY',
+                  'items': {'type': 'STRING'},
+                },
+                'answer': {'type': 'INTEGER'},
+                'explainVi': {'type': 'STRING'},
+              },
+              'required': ['part', 'scene', 'audio', 'passage', 'question', 'options', 'answer', 'explainVi'],
+            },
+          },
+        },
+        'required': ['items'],
+      },
+    );
+    final items = ToeicItem.listFromJson(j['items'] as List? ?? const []);
+    if (items.length < 5) {
+      throw GeminiException('AI tạo đề chưa đạt. Bấm thử lại nhé.');
+    }
+    return items;
+  }
+}
+
+/// Một câu trong đề TOEIC mini.
+class ToeicItem {
+  final int part;
+  final String scene, audio, passage, question, explainVi;
+  final List<String> options;
+  final int answer;
+  const ToeicItem({
+    required this.part,
+    this.scene = '',
+    this.audio = '',
+    this.passage = '',
+    required this.question,
+    required this.options,
+    required this.answer,
+    this.explainVi = '',
+  });
+
+  bool get isListening => part <= 4;
+
+  /// Part 1-2: đáp án chỉ được đọc to, không in ra trước khi trả lời.
+  bool get optionsHidden => part <= 2;
+
+  static const partNames = {
+    1: 'Mô tả tranh',
+    2: 'Hỏi - đáp',
+    3: 'Hội thoại ngắn',
+    4: 'Bài nói ngắn',
+    5: 'Điền vào câu',
+    6: 'Điền vào đoạn văn',
+    7: 'Đọc hiểu',
+  };
+  String get partName => partNames[part] ?? '';
+
+  Map<String, dynamic> toJson() => {
+        'part': part,
+        'scene': scene,
+        'audio': audio,
+        'passage': passage,
+        'question': question,
+        'options': options,
+        'answer': answer,
+        'explainVi': explainVi,
+      };
+
+  static ToeicItem? fromJson(Map<String, dynamic> j) {
+    final part = (j['part'] as num?)?.toInt() ?? 0;
+    final options = [for (final o in (j['options'] as List? ?? const [])) '$o'];
+    final need = part == 2 ? 3 : 4;
+    if (part < 1 || part > 7 || options.length != need) return null;
+    final audio = '${j['audio'] ?? ''}'.trim();
+    if ((part == 2 || part == 3 || part == 4) && audio.isEmpty) return null;
+    return ToeicItem(
+      part: part,
+      scene: '${j['scene'] ?? ''}'.trim(),
+      audio: audio,
+      passage: '${j['passage'] ?? ''}'.trim(),
+      question: '${j['question'] ?? ''}'.trim(),
+      options: options,
+      answer: ((j['answer'] as num?)?.toInt() ?? 0).clamp(0, need - 1),
+      explainVi: '${j['explainVi'] ?? ''}',
+    );
+  }
+
+  static List<ToeicItem> listFromJson(List<dynamic> list) => [
+        for (final e in list)
+          if (e is Map<String, dynamic>) ?fromJson(e)
+      ]..sort((a, b) => a.part.compareTo(b.part));
 }
 
 class PassageQuestion {

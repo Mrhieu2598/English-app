@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../../models.dart';
+import '../../services/db.dart';
 import '../../services/media_service.dart';
 import '../../theme.dart';
 import 'game_common.dart';
@@ -88,7 +89,10 @@ class _ListenSpellGameState extends State<ListenSpellGame> {
         _score += 10 + (_hint && !easyMode ? 0 : 5);
       }
     });
-    if (!ok) _say();
+    if (!ok) {
+      _say();
+      AppDb.instance.addWordMistake(_w, 'game');
+    }
     await Future<void>.delayed(Duration(milliseconds: ok ? 700 : 1600));
     if (!mounted) return;
     if (_round + 1 >= _words.length) {

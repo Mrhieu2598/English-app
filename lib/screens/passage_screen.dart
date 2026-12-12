@@ -126,7 +126,12 @@ class _PassageScreenState extends State<PassageScreen> {
     _pause();
     var score = 0;
     for (var i = 0; i < p.questions.length; i++) {
-      if (_answers[i] == p.questions[i].answer) score++;
+      final q = p.questions[i];
+      if (_answers[i] == q.answer) {
+        score++;
+      } else {
+        AppDb.instance.addSentenceMistake(q.q, q.options[q.answer], 'test', note: q.explainVi);
+      }
     }
     setState(() {
       _submitted = true;
