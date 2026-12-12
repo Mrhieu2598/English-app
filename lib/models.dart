@@ -68,3 +68,60 @@ class ChatMessage {
   final String? correction;
   ChatMessage(this.role, this.text, [this.correction]);
 }
+
+/// Một lỗi trong sổ lỗi sai.
+/// kind 'word': [wrong] là từ tiếng Anh, [fix] là nghĩa.
+/// kind 'sentence': [wrong] là câu sai (hoặc câu hỏi), [fix] là câu đúng (đáp án).
+class Mistake {
+  static const toResolve = 2; // đúng 2 lần liền thì xong
+  final int id;
+  final String kind;
+  final int? wordId;
+  final String wrong, fix;
+  final String? note, source, emoji, example;
+  final int times;
+  int rightStreak;
+  final DateTime createdAt;
+
+  Mistake({
+    required this.id,
+    required this.kind,
+    this.wordId,
+    required this.wrong,
+    required this.fix,
+    this.note,
+    this.source,
+    this.emoji,
+    this.example,
+    this.times = 1,
+    this.rightStreak = 0,
+    required this.createdAt,
+  });
+
+  bool get isWord => kind == 'word';
+
+  factory Mistake.fromRow(Map<String, Object?> r) => Mistake(
+        id: r['id'] as int,
+        kind: r['kind'] as String,
+        wordId: r['word_id'] as int?,
+        wrong: (r['w_word'] as String?) ?? (r['wrong'] as String? ?? ''),
+        fix: (r['w_meaning'] as String?) ?? (r['fix'] as String? ?? ''),
+        note: r['note'] as String?,
+        source: r['source'] as String?,
+        emoji: r['w_emoji'] as String?,
+        example: r['w_example'] as String?,
+        times: (r['times'] as int?) ?? 1,
+        rightStreak: (r['right_streak'] as int?) ?? 0,
+        createdAt: DateTime.fromMillisecondsSinceEpoch((r['created_at'] as int?) ?? 0),
+      );
+
+  static const sourceNames = {
+    'test': 'Bài test',
+    'game': 'Trò chơi',
+    'chat': 'Nói với AI',
+    'roleplay': 'Đóng vai',
+    'shadowing': 'Shadowing',
+    'toeic': 'TOEIC mini',
+  };
+  String get sourceName => sourceNames[source] ?? (source ?? '');
+}

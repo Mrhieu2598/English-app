@@ -107,7 +107,10 @@ class _WritingTestScreenState extends State<WritingTestScreen> {
     }
     final ok = _acceptedForms(w).contains(answer.toLowerCase());
     if (ok) _score++;
-    if (!ok) await AppDb.instance.recordAnswer(w, false);
+    if (!ok) {
+      await AppDb.instance.recordAnswer(w, false);
+      await AppDb.instance.addWordMistake(w, 'test');
+    }
     if (_attemptId != null) {
       await AppDb.instance.saveTestItem(_attemptId!, w.id, _q.kind.name,
           _q.kind == _Kind.fill ? _blanked(w) : w.meaningVi, answer, ok);

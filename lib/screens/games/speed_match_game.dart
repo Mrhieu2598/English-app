@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../../models.dart';
+import '../../services/db.dart';
 import '../../services/media_service.dart';
 import '../../theme.dart';
 import 'game_common.dart';
@@ -94,6 +95,7 @@ class _SpeedMatchGameState extends State<SpeedMatchGame> {
         _correct++;
         _score += 10 * (1 + _combo ~/ 3);
       } else {
+        AppDb.instance.addWordMistake(_w, 'game');
         _combo = 0;
         _left = max(0, _left - 3);
       }

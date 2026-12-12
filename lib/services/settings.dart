@@ -93,6 +93,32 @@ class Settings {
   List<String> dailyGuesses(String day) => _p.getStringList('daily-$day') ?? const [];
   Future<void> setDailyGuesses(String day, List<String> g) => _p.setStringList('daily-$day', g);
 
+  /// Huy hiệu đã mở: id -> thời điểm mở (ms).
+  Map<String, int> get badges => {
+        for (final e in _p.getStringList('badges') ?? const <String>[])
+          if (e.contains('|')) e.split('|').first: int.tryParse(e.split('|').last) ?? 0
+      };
+  Future<void> unlockBadge(String id, DateTime at) {
+    final b = badges..[id] = at.millisecondsSinceEpoch;
+    return _p.setStringList('badges', [for (final e in b.entries) '${e.key}|${e.value}']);
+  }
+
+  /// Tuần (thứ Hai, dạng yyyy-mm-dd) đã hoàn thành đủ mục tiêu tuần.
+  List<String> get weeksDone => _p.getStringList('weeksDone') ?? const [];
+  Future<void> addWeekDone(String monday) async {
+    if (weeksDone.contains(monday)) return;
+    await _p.setStringList('weeksDone', [...weeksDone, monday]);
+  }
+
+  /// Đề TOEIC mini của ngày (JSON) để làm lại trong ngày không tốn lượt AI.
+  String? toeicSet(String day) => _p.getString('toeic-$day');
+  Future<void> setToeicSet(String day, String json) async {
+    for (final k in _p.getKeys().where((k) => k.startsWith('toeic-') && k != 'toeic-$day')) {
+      await _p.remove(k); // chỉ giữ đề hôm nay
+    }
+    await _p.setString('toeic-$day', json);
+  }
+
   Future<String?> geminiKey() => _read('geminiKey');
   Future<void> setGeminiKey(String v) => _write('geminiKey', v.trim());
   Future<String?> pixabayKey() => _read('pixabayKey');

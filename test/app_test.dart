@@ -455,7 +455,7 @@ void main() {
   testWidgets('Viết đoạn văn: đếm từ, nộp, AI chấm và có bài mẫu', (tester) async {
     await pumpApp(tester);
     await tapAndSettle(tester, find.text('Test'));
-    await tapAndSettle(tester, find.byKey(const Key('test-essay')));
+    await scrollAndTap(tester, find.byKey(const Key('test-essay')));
     expect(find.byKey(const Key('essay-task')), findsOneWidget);
     await tester.enterText(find.byKey(const Key('essay-input')), 'Dear manager, I want rest on Friday because I am sick. Thank you.');
     await tester.pumpAndSettle();

@@ -6,6 +6,7 @@ import '../services/gemini_service.dart';
 import '../services/media_service.dart';
 import '../services/speech_service.dart';
 import '../theme.dart';
+import 'review_sheet.dart';
 import 'scenarios_screen.dart';
 
 /// Hội thoại: nói (hoặc gõ) -> Gemini trả lời -> app đọc to câu trả lời.
@@ -24,6 +25,8 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _thinking = false;
   bool _listening = false;
   bool _showCorrections = true;
+  bool _counted = false;
+  bool _reviewing = false;
   String? _error;
   List<String> _learned = [];
   static final _opener = ChatMessage('user', 'Hi! Please start the conversation.');
@@ -59,7 +62,7 @@ class _ChatScreenState extends State<ChatScreen> {
     try {
       // Gemini cần lượt đầu tiên là của người dùng -> luôn mở đầu bằng câu chào.
       final reply = await GeminiService.instance.chat(
-        scenario: widget.scenario.prompt,
+        scenario: widget.scenario.fullPrompt,
         history: [_opener, ..._messages],
         learnedWords: _learned,
       );
@@ -69,6 +72,13 @@ class _ChatScreenState extends State<ChatScreen> {
         final i = _messages.length - 1;
         _messages[i] = ChatMessage('user', userMsg.text, reply.correction);
         AppDb.instance.saveChat(widget.scenario.name, _messages[i]);
+        if (reply.correction != null) {
+          AppDb.instance.addSentenceMistake(userMsg.text, reply.correction!, 'chat');
+        }
+        if (!_counted) {
+          _counted = true;
+          AppDb.instance.bumpStat('speaking');
+        }
       }
       final aiMsg = ChatMessage('ai', reply.text);
       setState(() => _messages.add(aiMsg));
@@ -80,6 +90,20 @@ class _ChatScreenState extends State<ChatScreen> {
     } finally {
       if (mounted) setState(() => _thinking = false);
     }
+  }
+
+  Future<void> _end() async {
+    if (_messages.where((m) => m.role == 'user').isEmpty) {
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() => _reviewing = true);
+    await reviewConversationAndShow(context, messages: _messages,
+        scenario: widget.scenario,
+        onReviewed: () {
+          if (mounted) setState(() => _reviewing = false);
+        });
+    if (mounted) setState(() => _reviewing = false);
   }
 
   void _scrollDown() {
@@ -153,6 +177,19 @@ class _ChatScreenState extends State<ChatScreen> {
             icon: const Icon(Icons.spellcheck_rounded),
             onPressed: () => setState(() => _showCorrections = !_showCorrections),
           ),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: _reviewing
+                ? const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                  )
+                : TextButton(
+                    key: const Key('chat-end'),
+                    onPressed: _thinking ? null : _end,
+                    child: const Text('Kết thúc'),
+                  ),
+          ),
         ],
       ),
       body: Column(
@@ -161,8 +198,10 @@ class _ChatScreenState extends State<ChatScreen> {
             child: ListView.builder(
               controller: _scroll,
               padding: const EdgeInsets.all(14),
-              itemCount: _messages.length + (_thinking || _error != null ? 1 : 0),
-              itemBuilder: (_, i) {
+              itemCount: _messages.length + 1 + (_thinking || _error != null ? 1 : 0),
+              itemBuilder: (_, j) {
+                if (j == 0) return MissionCard(scenario: sc);
+                final i = j - 1;
                 if (i == _messages.length) {
                   return _error != null
                       ? _ErrorBubble(error: _error!, onRetry: _retry)
